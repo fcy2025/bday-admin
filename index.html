@@ -717,6 +717,25 @@ async function vSettings(m){
       <select id="s_style"><option value="auto"${g('image_style')==='auto'?' selected':''}>自动轮换（每人不同）</option>
       ${[0,1,2,3,4,5,6,7].map(i=>`<option value="${i}"${g('image_style')===String(i)?' selected':''}>固定风格 ${i}</option>`).join('')}</select></div></div></div>
 
+  <div class="card"><h2>背景方案</h2>
+    <div class="row"><div style="flex:1"><label>出图方式</label>
+      <select id="s_bgmode">
+        <option value="auto"${g('background_mode')==='auto'||!g('background_mode')?' selected':''}>自动（AI 优先，挂起时用本地绘制）</option>
+        <option value="local"${g('background_mode')==='local'?' selected':''}>只用本地绘制（稳定、零成本）</option>
+        <option value="ai"${g('background_mode')==='ai'?' selected':''}>只用 AI 生图（失败则跳过）</option>
+      </select></div></div>
+    <div class="hint" style="line-height:1.9;margin-top:8px">
+      本地绘制是<b>成品背景</b>，不是灰白占位图：<b>12 套配色 × 6 套构图 = 72 种</b>，
+      按名单序号稳定分配，<b>52 位同学两两不同</b>，连续生成也不会撞款；
+      同一位同学每次拿到同一张，eve 与 day 也不一样。<br>
+      画面为柔和渐变、线描几何、星点与纸纹，简洁不花哨，不出现任何文字或个人信息。
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="gh sm" onclick="shuffleBg()">换一批配色/构图</button>
+      <span class="hint" style="align-self:center">当前批次：${g('bg_salt')||'1'}</span></div>
+    <div class="hint">换批次只改变配色与构图的分配，不动名单、不动文案；
+      想让贺卡用新批次，需清理该年份再重新生成。</div></div>
+
   <div class="card"><h2>AI 接口（只读诊断）</h2>
     <div class="hint" style="line-height:2">
       接口地址：${g('text_base_url')?
@@ -763,7 +782,15 @@ async function saveSettings(){
   cfgSet('grace_hours',document.getElementById('s_grace').value);
   cfgSet('local_flavor',[...document.querySelectorAll('.toggle[onclick]')][0].classList.contains('on')?'true':'false');
   cfgSet('image_style',document.getElementById('s_style').value);
+  cfgSet('background_mode',document.getElementById('s_bgmode').value);
   await saveCfg('时间/外观');
+}
+async function shuffleBg(){
+  await getCfg();
+  const n=(parseInt(cfgGet('bg_salt'))||0)+1;
+  cfgSet('bg_salt',String(n));
+  await saveCfg('换一批背景配色（batch '+n+'）');
+  vSettings(document.getElementById('main'));
 }
 
 /* ---------- 生成 ---------- */
