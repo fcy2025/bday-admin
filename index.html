@@ -715,6 +715,26 @@ async function vSettings(m){
       <select id="s_style"><option value="auto"${g('image_style')==='auto'?' selected':''}>自动轮换（每人不同）</option>
       ${[0,1,2,3,4,5,6,7].map(i=>`<option value="${i}"${g('image_style')===String(i)?' selected':''}>固定风格 ${i}</option>`).join('')}</select></div></div></div>
 
+  <div class="card"><h2>AI 接口（只读诊断）</h2>
+    <div class="hint" style="line-height:2">
+      接口地址：${g('text_base_url')?
+        `<code>${esc(g('text_base_url'))}</code>`:
+        '<b style="color:var(--err)">未配置 text_base_url</b>'}<br>
+      文案模型：${g('text_model')?
+        `<code>${esc(g('text_model'))}</code>`:
+        '<b style="color:var(--err)">未配置 text_model</b>'}<br>
+      配图模型：${g('image_model')?
+        `<code>${esc(g('image_model'))}</code>`:
+        '<b style="color:var(--err)">未配置 image_model</b>'}<br>
+      密钥：填在仓库 <b>Settings → Secrets → Actions</b>
+      （<code>AI_TEXT_KEY</code>、<code>AI_IMAGE_KEY</code>），不写在这里。
+    </div>
+    <div class="hint">${(!g('text_base_url')||!g('text_model')||!g('image_model'))?
+      '<b style="color:var(--warn)">⚠ 配置不全会让生成任务失败。</b>'+
+      '新版程序已内置默认配置自愈（缺了会自动补），'+
+      '也可以把最新包里的 config.yaml 覆盖上来彻底修好。':
+      '<span style="color:var(--ok)">✓ 接口配置齐全</span>'}</div></div>
+
   <div class="card"><h2>安全</h2>
     <div class="switch"><div class="t"><div>本地凭据不上传</div>
       <div class="d">data/credentials.local.yaml 已在 .gitignore 里排除</div></div>
