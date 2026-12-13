@@ -606,8 +606,8 @@ async function vCards(m){
       extra=` ⚠ 当天 ${nd} 张 / 提前一天 ${ne} 张 —— 数量不一致，建议用「清理」重生成`;
     document.getElementById('cnt').innerHTML=
       `共 ${list.length} 张（当天 ${nd} ／提前一天 ${ne}）${extra}`
-      +`<div class="hint" style="margin-top:6px">图看着像灰白渐变、不像 AI 画的？`
-      +`去「生成 → 🔍 占位卡检测」扫一遍，可只删假图、保留文案。</div>`;
+      +`<div class="hint" style="margin-top:6px">背景来源、待换回 AI 图的张数，`
+      +`去「生成 → 🎨 配图来源」查看。</div>`;
     lazy();
   };
   ['fYear','fScene','fName'].forEach(id=>{
@@ -730,11 +730,19 @@ async function vSettings(m){
       同一位同学每次拿到同一张，eve 与 day 也不一样。<br>
       画面为柔和渐变、线描几何、星点与纸纹，简洁不花哨，不出现任何文字或个人信息。
     </div>
-    <div class="row" style="margin-top:10px">
+    <div class="row" style="margin-top:10px"><div style="flex:1">
+      <label>AI 生图平台恢复后</label>
+      <select id="s_recover">
+        <option value="true"${g('ai_recover')!=='false'?' selected':''}>自动换回 AI 图（推荐）</option>
+        <option value="false"${g('ai_recover')==='false'?' selected':''}>一直用本地背景</option>
+      </select></div></div>
+    <div class="row">
       <button class="gh sm" onclick="shuffleBg()">换一批配色/构图</button>
       <span class="hint" style="align-self:center">当前批次：${g('bg_salt')||'1'}</span></div>
     <div class="hint">换批次只改变配色与构图的分配，不动名单、不动文案；
-      想让贺卡用新批次，需清理该年份再重新生成。</div></div>
+      想让贺卡用新批次，需清理该年份再重新生成。<br>
+      AI 生图平台当前挂起时，每次运行开头只探测一张（45 秒），
+      仍不通就立刻继续用本地背景，不会拖死整批。</div></div>
 
   <div class="card"><h2>AI 接口（只读诊断）</h2>
     <div class="hint" style="line-height:2">
@@ -783,6 +791,7 @@ async function saveSettings(){
   cfgSet('local_flavor',[...document.querySelectorAll('.toggle[onclick]')][0].classList.contains('on')?'true':'false');
   cfgSet('image_style',document.getElementById('s_style').value);
   cfgSet('background_mode',document.getElementById('s_bgmode').value);
+  cfgSet('ai_recover',document.getElementById('s_recover').value);
   await saveCfg('时间/外观');
 }
 async function shuffleBg(){
@@ -804,7 +813,7 @@ async function vGen(m){
   let names=[];
   try{ names=parseCSV((await getFile('data/birthdays.csv')).text)
         .map(r=>r[0]).filter(Boolean); }catch(e){ console.warn('名单读取失败',e); }
-  m.innerHTML=`<div class="card"><h2>⚡ 单张测试（先跑这个）</h2>
+  m.innerHTML=`<div class="card"><h2>⚡ 单张测试</h2>
     <div class="row">
       <div style="flex:2"><label>选一位同学</label>
         <select id="tName">${names.map(n=>`<option>${esc(n)}</option>`).join('')||
@@ -818,28 +827,42 @@ async function vGen(m){
         <input type="checkbox" id="tSend" style="width:18px;height:18px">
         真的发到群（默认只演练打印，不真发）</label></div>
     <div class="row" style="margin-top:8px"><button onclick="runTest()">跑这一张</button></div>
-    <div class="hint">
-      只处理选中的这一张：<b>生成文案 → 配图 → 合成贺卡 → 演练发送</b>，
-      约 1～3 分钟，不用等几十分钟。<br>
-      不写发送记录、不污染正式运行；勾了「真的发到群」才会往群里发一条。</div></div>
+    <div class="hint" style="line-height:1.9">
+      只处理选中的这一张：<b>生成文案 → 配图 → 合成贺卡 → 演练发送</b>。<br>
+      配图<b>先试 AI 生图</b>；平台挂起时 45 秒内快速失败，改用本地绘制的成品背景顶上，
+      平台恢复后会自动换回 AI 图。全程约 1 分钟，不写发送记录、不污染正式运行。</div></div>
 
-  <div class="card"><h2>生成某年的贺卡</h2>
+  <div class="card"><h2>手动批量生成</h2>
     <div class="row"><div style="flex:1"><label>年份</label><select id="gYear">${opts}</select></div>
       <div style="flex:1"><label>场景</label><select id="gScene">
         <option value="both">两个都要</option><option value="day">只当天</option>
-        <option value="eve">只提前一天</option></select></div></div>
+        <option value="eve">只提前一天</option></select></div>
+      <div style="flex:1"><label>连续跑几批</label><select id="gBatches">
+        <option value="1">1 批（4 张）</option>
+        <option value="5" selected>5 批（20 张）</option>
+        <option value="13">13 批（52 张）</option>
+        <option value="26">26 批（104 张，整年）</option></select></div></div>
     <div class="row" style="margin-top:6px">
       <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt)">
         <input type="checkbox" id="gClean" style="width:18px;height:18px">
-        先清空该年份已产出的文件再生成
-      </label></div>
-    <div class="hint" style="margin-bottom:10px">
-      <b>什么时候勾</b>：换了文案规则、换了配图开关（如关闭地域元素）、
-      或旧产物只有 day 没有 eve 时。<br>
-      <b>不勾</b>的话，已存在的文件会跳过、不重做 —— 所以想全换必须勾。</div>
+        先清空该年份已产出的文件再生成</label></div>
+    <div class="hint" style="margin-bottom:10px;line-height:1.9">
+      每批只做 <b>4 张</b>，做完干净结束；已存在的文件自动跳过，所以连续派发几批
+      就是「断点续跑」，不会重复、也不会把生图接口挤挂。<br>
+      <b>什么时候勾清空</b>：换了文案规则、换了背景方案，或旧产物只有 day 没有 eve。
+      不勾的话已存在的文件会跳过、不重做。</div>
     <div class="row"><button onclick="runGen()">开始生成</button></div>
-    <div class="hint">52 人 × 2 场景约 20～40 分钟。跑完点下面的「刷新」看状态，
-      或去 Actions 页面看日志、下载贺卡。</div></div>
+    <div class="hint">任务在同一个队列里排队，依次执行；不点也没关系，
+      <b>每小时半点会自动补一批</b>，一天最多 96 张。</div></div>
+
+  <div class="card"><h2>🎨 配图来源 / 换回 AI 图</h2>
+    <div class="hint" style="line-height:1.9;margin-bottom:10px">
+      AI 生图平台（硅基流动 Kolors）当前可能挂起。挂起时用<b>本地绘制的成品背景</b>顶上，
+      每张都按姓名分配专属配色，不是灰白占位图；旁边会留一个 <code>.local</code> 标记。<br>
+      <b>平台恢复后，每次运行开头会自动把标记里的卡换回真正的 AI 图</b>，不用手动折腾。</div>
+    <div class="row"><button class="gh" onclick="scanBg()">查看配图来源</button>
+      <button class="gh" onclick="tryRecover()">立刻尝试换回 AI 图</button></div>
+    <div class="hint" id="bgInfo" style="margin-top:10px">点「查看配图来源」开始。</div></div>
 
   <div class="card"><h2>🧹 清理产物</h2>
     <div class="row">
@@ -851,28 +874,18 @@ async function vGen(m){
         </select></div>
       <div style="flex:2"><label>&nbsp;</label>
         <button class="danger" onclick="runClean()">清空</button></div></div>
-    <div class="hint">
+    <div class="hint" style="line-height:1.9">
       <b>直接删，秒级生效，不用等 Actions。</b>
       删的是选中年头的 <code>cards/</code>、<code>data/copy/</code>、
       <code>data/img/</code> 里 <code>年份_姓名_场景</code> 格式的文件。<br>
       <b>名单（birthdays.csv）不受影响。</b></div></div>
 
-  <div class="card"><h2>🔍 占位卡检测</h2>
-    <div class="hint" style="line-height:1.9;margin-bottom:10px">
-      如果某次生图接口超时，旧版会用<b>灰白渐变占位背景</b>合成贺卡，
-      后台看着像有图，其实不是 AI 生成的。<br>
-      这里按文件头识别：占位图是 PNG 内容塞进 .jpg 后缀，真图是 JPEG。
-      <b>检测不会改动任何文件。</b></div>
-    <div class="row"><button class="gh" onclick="scanPlaceholders()">检测配图</button>
-      <button class="danger" id="phBtn" style="display:none"
-        onclick="cleanPlaceholders()">清理占位卡（保留文案）</button></div>
-    <div class="hint" id="phInfo" style="margin-top:10px">点「检测配图」开始。</div></div>
-
   <div class="card"><h2>其它任务</h2>
     <div class="row">
       <button class="gh" onclick="runRaw('rebuild')">重新合成全部（按现有文案）</button>
       <button class="gh" onclick="runRaw('dry')">演练一次（只打印不真发）</button>
-      <button class="gh" onclick="runRaw('send')">立即发送（到点的才发）</button></div></div>
+      <button class="gh" onclick="runRaw('send')">立即发送（到点的才发）</button></div>
+    <div class="hint">「重新合成全部」不调 AI、不受每批 4 张限制。</div></div>
 
   <div class="card"><h2>运行记录</h2><div id="runlist">载入中…</div>
     <div class="row" style="margin-top:10px"><button class="gh sm" onclick="render()">刷新</button></div></div>`;
@@ -906,8 +919,16 @@ async function runTest(){
 async function runGen(){
   const y=document.getElementById('gYear').value,sc=document.getElementById('gScene').value;
   const cl=document.getElementById('gClean')?.checked?'true':'false';
-  await dispatch('daily.yml',{mode:'generate',year:y,scene:sc,target:'',clean:cl});
-  toast(cl==='true'?('已清空并重生成 '+y+' 年'):('已启动 '+y+' 年生成'))
+  const b=parseInt(document.getElementById('gBatches')?.value||'1',10);
+  if(b>1 && !confirm(`将连续派发 ${b} 批（每批 4 张，共约 ${b*4} 张）。\n`+
+    '任务会在同一个队列里依次执行，不会并发挤挂生图接口。\n继续？'))return;
+  // 清空只能在第一批做，否则后面几批会把前面刚生成的又清掉
+  for(let i=0;i<b;i++){
+    await dispatch('daily.yml',{mode:'generate',year:y,scene:sc,target:'',
+      clean:(i===0?cl:'false')});
+    if(b>1)await new Promise(r=>setTimeout(r,300));
+  }
+  toast(b>1?`已派发 ${b} 批 ${y} 年生成`:(cl==='true'?('已清空并重生成 '+y+' 年'):('已启动 '+y+' 年生成')));
   setTimeout(render,1500);
 }
 /* 用 Git Trees API 批量删除：一次提交搞定，秒级生效。
@@ -937,67 +958,31 @@ async function deletePaths(paths){
   return parent;
 }
 
-/* 占位图识别：_mock_image 用 img.save(path,"PNG") 写进 .jpg 后缀，
-   所以 base64 以 iVBORw0KGgo 开头；真图经 _shrink 转 JPEG，以 /9j/ 开头。 */
-async function scanPlaceholders(){
-  const el=document.getElementById('phInfo');
-  const btn=document.getElementById('phBtn');
+/* 配图来源：data/img 下 .local 标记 = 这张是本地绘制顶上的，
+   平台恢复后由程序自动换回 AI 图。这里只读、不改文件。 */
+async function scanBg(){
+  const el=document.getElementById('bgInfo');
   if(!el)return;
-  btn.style.display='none';
-  el.innerHTML='检测中…（逐个读取文件头，请稍等）';
+  el.innerHTML='统计中…';
   try{
-    const imgs=(await listDir('data/img')).filter(f=>
-      f.type==='file' && /^\d{4}_/.test(f.name));
-    if(!imgs.length){el.innerHTML='data/img 里没有配图文件。';return;}
-    const cards=new Set((await listDir('cards'))
-      .filter(f=>f.type==='file').map(f=>f.name));
-    const out=[];
-    for(let i=0;i<imgs.length;i+=6){
-      const rs=await Promise.all(imgs.slice(i,i+6).map(async f=>{
-        try{
-          const d=await gh(`/repos/${S.owner}/${S.repo}/contents/data%2Fimg%2F`
-            +encodeURIComponent(f.name)+`?ref=${S.branch}`);
-          return {name:f.name,
-            ph:(d.content||'').replace(/\n/g,'').startsWith('iVBORw0KGgo')};
-        }catch(e){return {name:f.name,ph:false,err:true};}
-      }));
-      out.push(...rs);
-      el.innerHTML=`已检测 ${out.length} / ${imgs.length} …`;
-    }
-    window._phBad=out.filter(x=>x.ph).map(x=>x.name);
-    window._phCards=cards;
-    const bad=window._phBad, err=out.filter(x=>x.err).length;
-    if(!bad.length){
-      el.innerHTML=`<span style="color:var(--ok)">✓ 检测 ${out.length} 张配图，`
-        +`没有占位图</span>${err?`（${err} 个读取失败，可重试）`:''}`;
-    }else{
-      el.innerHTML=`<b style="color:var(--err)">发现 ${bad.length} / ${out.length} 张占位图</b>`
-        +`（灰白渐变，不是 AI 生成的），对应贺卡也是假的。<br>
-        样例：${bad.slice(0,5).map(esc).join('、')}${bad.length>5?' …':''}<br>
-        <span style="color:var(--dim)">清理只删占位配图和由它合成的贺卡，
-        <b>保留已有的 AI 文案</b>；重跑同年份时只补配图，省时省额度。</span>`;
-      btn.style.display='';
-    }
-  }catch(e){el.innerHTML='检测失败：'+esc(e.message);}
+    const imgs=(await listDir('data/img')).filter(f=>f.type==='file');
+    const local=imgs.filter(f=>f.name.endsWith('.local')).map(f=>f.name.slice(0,-6));
+    const pics=imgs.filter(f=>/^\d{4}_.*\.(jpg|png)$/i.test(f.name)).map(f=>f.name);
+    const ai=pics.filter(n=>!local.includes(n.replace(/\.(jpg|png)$/i,'')));
+    if(!pics.length){el.innerHTML='data/img 里暂时没有配图文件。';return;}
+    el.innerHTML=`<b>共 ${pics.length} 张背景</b>　｜　`
+      +`<span style="color:var(--ok)">AI 生图 ${ai.length} 张</span>　｜　`
+      +`<span style="color:var(--warn)">本地顶上 ${local.length} 张（待换）</span>`
+      +(local.length?`<br><span class="hint">样例：${local.slice(0,5).map(esc).join('、')}`
+        +(local.length>5?' …':'')+'</span>':'')
+      +`<div class="hint" style="margin-top:8px">本地顶上的卡是成品、能正常发送；`
+      +`平台恢复后每次运行会自动换 ${'4'} 张回 AI 图，无需手动操作。</div>`;
+  }catch(e){el.innerHTML='统计失败：'+esc(e.message);}
 }
-
-async function cleanPlaceholders(){
-  const bad=window._phBad||[];
-  if(!bad.length)return;
-  if(!confirm(`确定清理这 ${bad.length} 张占位配图及其贺卡吗？\n\n`
-    +'保留 AI 文案，重跑同年份时只补配图。'))return;
-  const exists=window._phCards||new Set();
-  const paths=[];
-  for(const n of bad){
-    paths.push('data/img/'+n);
-    const card=n.replace(/\.(jpg|png)$/i,'.jpg');
-    if(exists.has(card))paths.push('cards/'+card);
-  }
-  try{
-    await deletePaths(paths);
-    toast(`✅ 已清理 ${bad.length} 张占位配图`);
-    setTimeout(()=>location.reload(),1200);
-  }catch(e){toast('清理失败：'+e.message)}
+async function tryRecover(){
+  await dispatch('daily.yml',{mode:'generate',year:'',scene:'both',target:'',clean:'false'});
+  toast('已启动一次尝试：先换回 AI 图，再补 4 张');
+  setTimeout(render,1500);
 }
 
 async function runClean(){
@@ -1049,11 +1034,13 @@ function vHelp(){
     <p><b>改发送时刻</b>：设置里改了还不够，必须同时改
       <code>.github/workflows/daily.yml</code> 里最上面两行 cron。
       cron 用的是 UTC 时间，北京时间减 8 小时。</p>
-    <p><b>每年自动续期</b>：12 月 20 日会自动生成下一年的全部贺卡，不用管。</p></div>
+    <p><b>每年自动续期</b>：12 月 20 日自动派发下一年的分批生成任务，
+      剩余部分由每小时半点的定时任务补齐，不用管。</p></div>
   <div class="card"><h2>常见问题</h2>
     <p><b>贺卡一直没变？</b>先去 Actions 看任务是不是绿色 ✓，红色就点进去看报错。</p>
-    <p><b>配图是灰白渐变？</b>AI Key 没生效，去 Secrets 检查
-      <code>AI_TEXT_KEY</code> / <code>AI_IMAGE_KEY</code>。</p>
+    <p><b>配图不像 AI 画的？</b>多半是 AI 生图平台挂起，暂时用本地绘制的成品背景顶上。
+      去「生成 → 🎨 配图来源」看张数；平台恢复后会自动换回 AI 图。
+      Key 问题才去 Secrets 检查 <code>AI_TEXT_KEY</code> / <code>AI_IMAGE_KEY</code>。</p>
     <p><b>群里收不到？</b>群设置 → 机器人 → 「主动在群聊内发言」开关必须打开。</p></div>`;
 }
 
