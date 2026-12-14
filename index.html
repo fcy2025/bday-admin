@@ -61,6 +61,10 @@ border-radius:14px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padd
 .hint{font-size:12px;color:var(--dim);margin-top:6px}
 .err{color:var(--err);font-size:13px}
 .ok{color:var(--ok);font-size:13px}
+.banner{border-radius:10px;padding:12px 14px;margin-bottom:14px;
+font-size:14px;line-height:1.8;border:1px solid}
+.banner.off{background:#3a2a16;border-color:#8a6320;color:#ffcf8a}
+.banner.on{background:#15301f;border-color:#2c7a4c;color:#9be3b6}
 .switch{display:flex;align-items:center;gap:9px;padding:9px 0;
 border-bottom:1px solid var(--line)}
 .switch:last-child{border:none}
@@ -418,8 +422,12 @@ async function vHome(){
       <div style="height:100%;width:${pct}%;background:${pct===100?'var(--ok)':'var(--acc)'}"></div></div></div>`;
   }).join('')||'<div class="hint">还没有贺卡，去「生成」页开始。</div>';
 
+  const autoOn=(cfgGet('auto_generate')||'false')==='true';
   let todo='';
   if(st.noYear)todo=`名单里还有 <b>${st.noYear} 人</b>没填完整出生日期，先去「名单」页补齐。`;
+  else if(!autoOn)todo='<b>先改完名单，别急着生成。</b>现在自动生成已暂停，定时任务不会产任何贺卡。<br>'
+    +'去「名单」页核对（尤其「过生日」列不确定的行），改完再用「设置」打开自动生成，'
+    +'或先去「生成」页跑一张单张测试看看效果。';
   else if(st.auto)todo=`名单里 <b>${st.auto} 人</b>的「过生日」还是「自动」，可在「设置」里用开关统一指定，或去「名单」页一键固化。`;
   else if(!Object.keys(cd).length)todo='名单齐了，去「生成」页先跑一张测试，再批量生成。';
   else if(years.some(k=>cd[k].day!==cd[k].eve))todo='有年份的两个场景数量不齐，定时任务会自动补齐，也可在「生成」页手动派几批。';
@@ -431,9 +439,17 @@ async function vHome(){
       <span style="color:${c}">${r.status==='completed'?r.conclusion:r.status} ·
       ${new Date(r.created_at).toLocaleString('zh-CN')}</span></div>`}).join('')
       ||'<div class="hint">还没有运行记录</div>';
-  return `<div class="card"><h2>现在的状态</h2>
+  const banner=autoOn
+    ? `<div class="banner on">✅ <b>自动生成已开启</b>　名单核对完成后才会到这一步，
+        定时补批 / 年度派发正常进行。</div>`
+    : `<div class="banner off">⏸ <b>名单未就绪，自动生成已暂停</b><br>
+        定时补批、12/20 年度派发、AI 图回填全部跳过，不会再产出一堆半截贺卡。
+        手动「单张测试」「批量生成」仍可用。<br>
+        改完名单后去「设置 → ⓪ 名单就绪 / 自动生成」打开开关。</div>`;
+  return `${banner}<div class="card"><h2>现在的状态</h2>
     <div class="hint" style="line-height:2">
       🎨 <b>生图通道</b>：${chName}${badCh.length?`　<span style="color:var(--warn)">${badCh.join('、')} 冷却中（自动跳过）</span>`:''}<br>
+      ⏸ <b>自动生成</b>：${autoOn?'已开启':'<span style="color:var(--warn)">暂停（名单未就绪）</span>'}<br>
       👥 <b>名单</b>：${st.n} 人　｜　过农历 ${st.lunar} 人　｜　自动待定 <b>${st.auto}</b> 人　｜　性别未填 ${st.noGender} 人<br>
       🎂 <b>默认历法</b>：${cfgGet('default_cal')||'公历'}　｜　<b>每批</b> ${cfgGet('max_per_run')||12} 张　｜　<b>并发</b> ${cfgGet('batch_concurrency')||6}</div></div>
 
@@ -776,7 +792,23 @@ async function regen(key,newStyle){
 async function vSettings(m){
   await getCfg();
   const g=k=>cfgGet(k);
-  m.innerHTML=`<div class="card"><h2>① 名单口径</h2>
+  const autoOn=(g('auto_generate')||'false')==='true';
+  m.innerHTML=`<div class="banner ${autoOn?'on':'off'}">
+    ${autoOn?'✅ <b>自动生成已开启</b>　定时任务会补齐贺卡。':
+      '⏸ <b>名单未就绪，自动生成已暂停</b>　定时补批 / 年度派发 / AI 图回填全部跳过。'}
+    </div>
+
+  <div class="card"><h2>⓪ 名单就绪 / 自动生成</h2>
+    <div class="switch"><div class="t"><div>自动生成贺卡</div>
+      <div class="d">关：名单没改完时用这个。定时半点补批、12/20 年度派发、
+        定时发送顺带的补生成、AI 图回填一律跳过；手动批量与单张测试仍可用。<br>
+        开：名单核对无误后打开，定时任务才自动补齐。</div></div>
+      <div class="toggle${autoOn?' on':''}" id="s_auto" onclick="tg(this)"></div></div>
+    <div class="hint" style="line-height:1.9;margin-top:8px">
+      改完名单、确认「过生日」列和出生日期都没问题了，再打开这个开关。
+      打开前可以先去「生成 → 单张测试」跑一张看效果。</div></div>
+
+  <div class="card"><h2>① 名单口径</h2>
     <div class="row"><div style="flex:1"><label>「过生日」填「自动」的同学，统一按哪种历法算</label>
       <select id="s_defcal">
         <option value="公历"${(g('default_cal')||'公历')==='公历'?' selected':''}>公历（每年固定月日）</option>
@@ -879,7 +911,8 @@ async function saveSettings(){
   cfgSet('eve_hour',document.getElementById('s_eve').value);
   cfgSet('day_hour',document.getElementById('s_day').value);
   cfgSet('grace_hours',document.getElementById('s_grace').value);
-  cfgSet('local_flavor',[...document.querySelectorAll('.toggle[onclick]')][0].classList.contains('on')?'true':'false');
+  cfgSet('auto_generate',document.getElementById('s_auto').classList.contains('on')?'true':'false');
+  cfgSet('local_flavor',[...document.querySelectorAll('.toggle[onclick]')].find(x=>x.id!=='s_auto').classList.contains('on')?'true':'false');
   cfgSet('image_style',document.getElementById('s_style').value);
   await saveCfg('设置');
   cfgText='';
@@ -896,6 +929,8 @@ async function shuffleBg(){
 /* ---------- 生成 ---------- */
 /* ---------- 生成 ---------- */
 async function vGen(m){
+  await getCfg();
+  const autoOn=(cfgGet('auto_generate')||'false')==='true';
   const rs=await runs();
   const y=new Date().getFullYear();
   const opts=[y,y+1,y+2,y+3].map(v=>`<option>${v}</option>`).join('');
@@ -905,7 +940,11 @@ async function vGen(m){
   let names=[];
   try{ names=parseCSV((await getFile('data/birthdays.csv')).text)
         .map(r=>r[0]).filter(Boolean); }catch(e){ console.warn('名单读取失败',e); }
-  m.innerHTML=`<div class="card"><h2>① 单张测试（想验证链路就用这个）</h2>
+  m.innerHTML=`${autoOn?'':`<div class="banner off">⏸ <b>名单未就绪，自动生成已暂停</b><br>
+    定时任务不会再自动补贺卡。下面两个按钮都是<b>手动</b>的：名单改完前建议只用「单张测试」，
+    别点「批量生成」，免得又产出一堆基于半截名单的卡。</div>`}
+
+  <div class="card"><h2>① 单张测试（想验证链路就用这个）</h2>
     <div class="row">
       <div style="flex:2"><label>选一位同学</label>
         <select id="tName">${names.map(n=>`<option>${esc(n)}</option>`).join('')||
@@ -943,7 +982,8 @@ async function vGen(m){
       <b>什么时候勾清空</b>：改了文案规则、换了默认历法或背景方案。
       不勾就只补缺的。<br>
       <b>不点也行</b>：每小时半点自动补一批，一天内可补齐整年。</div>
-    <div class="row"><button onclick="runGen()">开始生成</button></div></div>
+    <div class="row"><button onclick="runGen()">开始生成（手动）</button></div>
+    <div class="hint">${autoOn?'':'<b style="color:var(--warn)">名单还没改完，先别点这个。</b> '}已生成的自动跳过，所以名单改完后可安全重跑。</div></div>
 
   <div class="card"><h2>③ 配图来源 / 换回 AI 图</h2>
     <div class="hint" style="line-height:1.9;margin-bottom:10px">
@@ -1114,18 +1154,21 @@ function vHelp(){
     <div style="line-height:2.1">
     <b>1 · 名单</b>　填出生日期（含年份），「过生日」确定的选公历/农历，
       不确定的选「自动」，统一由「设置 → 默认历法」开关控制；也可一键固化。<br>
-    <b>2 · 生图通道</b>　想用真 AI 图：去
+    <b>2 · 保持暂停</b>　名单没改完时，「设置 ⓪ 自动生成贺卡」<b>保持关闭</b>：
+      定时补批、12/20 年度派发、AI 图回填全部跳过，不会偷偷产贺卡。<br>
+    <b>3 · 生图通道</b>　想用真 AI 图：去
       <code>modelscope.cn/my/myaccesstoken</code> 取访问令牌（账号需绑定阿里云并实名），
       存进仓库 <b>Settings → Secrets → Actions</b>，名字 <code>MODELSCOPE_KEY</code>。
       免费、每天 2000 次。不配也能用，只是背景走本地绘制。<br>
-    <b>3 · 试一张</b>　「生成 → 单张测试」跑一张，确认文案和配图都正常。<br>
-    <b>4 · 批量生成</b>　「生成 → 批量生成」选年份、派 9 批＝整年；
-      或干脆不管，每小时半点自动补一批，一天内补齐。<br>
-    <b>5 · 日常</b>　定时任务每天 21:00 发预告、06:00 发祝福；
-      12 月 20 日自动派发下一年的生成任务。不用管。</div></div>
+    <b>4 · 名单改完</b>　核对「过生日」列与出生日期，再打开「自动生成」开关。<br>
+    <b>5 · 试一张 / 批量</b>　先「生成 → 单张测试」跑一张；
+      再「批量生成」派 9 批＝整年，或交给每小时半点的定时任务补齐。<br>
+    <b>6 · 日常</b>　定时任务每天 21:00 发预告、06:00 发祝福；
+      12 月 20 日自动派发下一年的生成任务（名单未就绪时会跳过）。</div></div>
 
   <div class="card"><h2>几个开关在哪</h2>
     <div class="hint" style="line-height:2">
+      名单没改完就别自动生成 / 改完打开 → 设置 ⓪<br>
       「过生日=自动」按哪种历法 → 设置 ①<br>
       AI 配图走哪条路 / 恢复后自动换回 → 设置 ②<br>
       每批几张、并发几个、冷却多久 → 设置 ③<br>
@@ -1136,7 +1179,9 @@ function vHelp(){
     <div style="line-height:2">
     <p><b>配图不像 AI 画的？</b>多半是 AI 通道挂起，用本地成品背景顶上（每人不同，非灰白占位）。
       首页能看到哪条通道在冷却；配好 <code>MODELSCOPE_KEY</code> 后会自动换成真 AI 图。</p>
-    <p><b>改了名单/历法，贺卡没变？</b>「生成 → 清空产物」选该年份，再生成一次。</p>
+    <p><b>一堆只有 eve 没 day？</b>那是名单没改完时自动补批留下的半截产物，
+      已清理；现在每批按人交错产出 eve+day，不会单场景独占。<br>
+      改了名单/历法，贺卡没变？「生成 → 清空产物」选该年份，再生成一次。</p>
     <p><b>群里收不到？</b>群设置 → 机器人 →「主动在群聊内发言」必须打开。</p>
     <p><b>任务红色 ✗？</b>去 Actions 点进去看日志；402=余额、401/403=Key、429=限流。</p>
     <p><b>想改某张的文案？</b>贺卡 → 点开那张 → 改文字 → 保存，贺卡自动重做，配图不变。</p></div></div>`;
