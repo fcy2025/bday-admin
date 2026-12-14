@@ -365,28 +365,96 @@ async function render(){
   }catch(e){m.innerHTML='<div class="card err">载入失败：'+e.message+'</div>'}
 }
 
+/* ---------- 首页：状态总览 ---------- */
+async function health(){
+  try{return JSON.parse((await getFile('data/channel_health.json')).text)}
+  catch(e){return {}}
+}
+async function rosterStat(){
+  try{
+    const rows=parseCSV((await getFile('data/birthdays.csv')).text);
+    let auto=0,noYear=0,noGender=0,lunar=0;
+    rows.forEach(r=>{
+      if(r[2]==='自动')auto++;
+      if(r[2]==='农历')lunar++;
+    if(r[2]==='自动')auto++;
+      if(!parseDate(r[1]))noYear++;
+      if(r[3]!=='男'&&r[3]!=='女')noGender++;
+    });
+    return {n:rows.length,auto,lunar,noYear,noGender};
+  }catch(e){return {n:0,auto:0,lunar:0,noYear:0,noGender:0}}
+}
+async function cardStat(){
+  try{
+    const fs=await listDir('cards');
+    const d={};
+    fs.filter(f=>/\.jpg$/.test(f.name)).forEach(f=>{
+      const p=f.name.replace(/\.jpg$/,'').split('_');
+      if(!/^\d{4}$/.test(p[0]))return;
+      d[p[0]]=d[p[0]]||{day:0,eve:0};
+      if(p[2]==='day')d[p[0]].day++;else if(p[2]==='eve')d[p[0]].eve++;
+    });
+    return d;
+  }catch(e){return {}}
+}
 async function vHome(){
-  const rs=await runs();
-  const cards=await listDir('cards');
-  const years={};
-  cards.forEach(f=>{const y=(f.name.split('_')[0]||'');if(/^\d{4}$/.test(y))years[y]=(years[y]||0)+1});
-  const roster=await getFile('data/birthdays.csv').catch(()=>({text:''}));
-  const n=roster.text.trim().split('\n').length-1;
-  const yl=Object.keys(years).sort().map(y=>`<div><b>${years[y]}</b><span>${y} 年</span></div>`).join('')||'<div><b>0</b><span>暂无贺卡</span></div>';
-  const rl=rs.map(r=>{
+  await getCfg();
+  const [rs,st,cd,h]=await Promise.all([runs(),rosterStat(),cardStat(),health()]);
+  const ch=cfgGet('image_channel')||'auto';
+  const chName={auto:'自动（魔搭优先）',modelscope:'魔搭',siliconflow:'硅基流动',local:'只用本地'}[ch]||ch;
+  const sf=h.siliconflow||{}, ms=h.modelscope||{};
+  const badCh=[];
+  if(sf.fail_until&&Date.now()/1000<sf.fail_until)badCh.push('硅基');
+  if(ms.fail_until&&Date.now()/1000<ms.fail_until)badCh.push('魔搭');
+  const years=Object.keys(cd).sort();
+  const y=new Date().getFullYear();
+  const goal=st.n*2;
+  const progress=years.map(k=>{
+    const v=cd[k],n=v.day+v.eve;
+    const pct=goal?Math.min(100,Math.round(n/goal*100)):0;
+    return `<div style="margin:8px 0"><div class="hint" style="margin-bottom:3px">
+      ${k} 年　当天 ${v.day} ／预告 ${v.eve}　共 ${n}/${goal} 张${v.day!==v.eve?' <span style="color:var(--warn)">⚠ 两场景不齐</span>':''}</div>
+      <div style="height:6px;background:var(--panel2);border-radius:4px;overflow:hidden">
+      <div style="height:100%;width:${pct}%;background:${pct===100?'var(--ok)':'var(--acc)'}"></div></div></div>`;
+  }).join('')||'<div class="hint">还没有贺卡，去「生成」页开始。</div>';
+
+  let todo='';
+  if(st.noYear)todo=`名单里还有 <b>${st.noYear} 人</b>没填完整出生日期，先去「名单」页补齐。`;
+  else if(st.auto)todo=`名单里 <b>${st.auto} 人</b>的「过生日」还是「自动」，可在「设置」里用开关统一指定，或去「名单」页一键固化。`;
+  else if(!Object.keys(cd).length)todo='名单齐了，去「生成」页先跑一张测试，再批量生成。';
+  else if(years.some(k=>cd[k].day!==cd[k].eve))todo='有年份的两个场景数量不齐，定时任务会自动补齐，也可在「生成」页手动派几批。';
+  else todo='一切正常，定时任务会自动维护，不用管。';
+
+  const rl=rs.slice(0,5).map(r=>{
     const c=r.status==='completed'?(r.conclusion==='success'?'var(--ok)':'var(--err)'):'var(--warn)';
     return `<div class="run"><span>${r.name}</span>
       <span style="color:${c}">${r.status==='completed'?r.conclusion:r.status} ·
-      ${new Date(r.created_at).toLocaleString('zh-CN')}</span></div>`}).join('')||'<div class="hint">还没有运行记录</div>';
-  return `<div class="card"><h2>仓库状态</h2>
-    <div class="stat"><div><b>${Math.max(n,0)}</b><span>同学人数</span></div>
-    <div><b>${cards.length}</b><span>贺卡总数</span></div>
-    <div><b>${Object.keys(years).length}</b><span>已生成年份</span></div></div></div>
-  <div class="card"><h2>各年份贺卡</h2><div class="stat">${yl}</div></div>
-  <div class="card"><h2>最近运行</h2>${rl}
-    <div class="row" style="margin-top:10px"><button class="gh sm" onclick="location.reload()">刷新</button></div></div>`;
-}
+      ${new Date(r.created_at).toLocaleString('zh-CN')}</span></div>`}).join('')
+      ||'<div class="hint">还没有运行记录</div>';
+  return `<div class="card"><h2>现在的状态</h2>
+    <div class="hint" style="line-height:2">
+      🎨 <b>生图通道</b>：${chName}${badCh.length?`　<span style="color:var(--warn)">${badCh.join('、')} 冷却中（自动跳过）</span>`:''}<br>
+      👥 <b>名单</b>：${st.n} 人　｜　过农历 ${st.lunar} 人　｜　自动待定 <b>${st.auto}</b> 人　｜　性别未填 ${st.noGender} 人<br>
+      🎂 <b>默认历法</b>：${cfgGet('default_cal')||'公历'}　｜　<b>每批</b> ${cfgGet('max_per_run')||12} 张　｜　<b>并发</b> ${cfgGet('batch_concurrency')||6}</div></div>
 
+  <div class="card"><h2>下一步该做什么</h2>
+    <div style="font-size:15px;line-height:1.8">${todo}</div>
+    <div class="row" style="margin-top:12px">
+      <button class="gh sm" onclick="go('roster')">去名单</button>
+      <button class="gh sm" onclick="go('gen')">去生成</button>
+      <button class="gh sm" onclick="go('settings')">去设置</button></div></div>
+
+  <div class="card"><h2>各年份贺卡进度</h2>${progress}
+    <div class="hint" style="margin-top:10px">目标 = 人数 × 2（当天 + 提前一天）。
+      每小时半点自动补一批，已生成的自动跳过。</div></div>
+
+  <div class="card"><h2>最近运行</h2>${rl}
+    <div class="row" style="margin-top:10px"><button class="gh sm" onclick="render()">刷新</button></div></div>`;
+}
+function go(t){TAB=t;document.querySelectorAll('nav button').forEach(b=>
+  b.classList.toggle('on',b.dataset.tab===t));render()}
+
+/* ---------- 名单 ---------- */
 /* ---------- 名单 ---------- */
 let rosterRows=[];
 async function vRoster(m){
@@ -397,7 +465,8 @@ async function vRoster(m){
       <b>出生日期一律填公历</b>（含年份，点输入框会弹出日历）。<br>
       <b>过生日</b>选「公历」= 每年都在 4 月 16 日过；
       选「农历」= 每年都在农历三月十四过（对应的公历日期每年不同）。<br>
-      选好后会<b>实时显示换算结果和未来三年的发送日期</b>，请核对是否正确。</div>
+      <b>不确定的选「自动」</b>：统一跟随「设置 → 默认历法」开关，随时可一键切换，
+      不用逐行猜。换算列会标出「自动→农历/公历」并显示未来三年发送日期。</div>
 
     <div class="row" style="margin-bottom:12px">
       <div style="flex:1"><label>默认出生年份（新增行自动填，省得一个个选）</label>
@@ -419,8 +488,28 @@ async function vRoster(m){
     <div class="row" style="margin-top:12px">
       <button class="gh sm" onclick="addRow()">+ 加一行</button>
       <button onclick="saveRoster()">保存名单</button></div>
+    <div class="row" style="margin-top:6px">
+      <span class="hint" style="align-self:center">把所有「自动」一次性固化成：</span>
+      <button class="gh sm" onclick="bulkCal('公历')">全部公历</button>
+      <button class="gh sm" onclick="bulkCal('农历')">全部农历</button></div>
     <div class="hint" id="rst"></div>
     <div class="hint">保存后记得去「生成」里为新同学补生成贺卡。</div></div>`;
+  drawRoster();
+}
+async function bulkCal(v){
+  const n=rosterRows.filter(r=>r[2]==='自动').length;
+  if(!n){toast('没有「自动」的行');return}
+  await getCfg();
+  cfgSet('default_cal',v);
+  await saveCfg('默认历法设为'+v);
+  if(!confirm(`有 ${n} 行还标着「自动」。\n\n`+
+    `选「确定」= 把这 ${n} 行一次性固化成「${v}」，并把默认历法也设为「${v}」。\n`+
+    `选「取消」= 只改默认开关，名单仍保留「自动」（以后可随时再切）。`)){
+    toast('默认历法已设为'+v+'，名单保留自动');drawRoster();return;
+  }
+  rosterRows.forEach(r=>{if(r[2]==='自动')r[2]=v});
+  await putFile('data/birthdays.csv',toCSV(rosterRows),'批量固化历法为'+v);
+  toast(`已把 ${n} 行固化为「${v}」 ✓`);
   drawRoster();
 }
 
@@ -439,7 +528,7 @@ function parseCSV(t){
     return [
       c[0]||'',
       (iBirth>=0?c[iBirth]:c[1])||'',
-      normCal((iCal>=0?c[iCal]:c[2])||'公历'),
+      normCal((iCal>=0?c[iCal]:c[2])||'自动'),
       (iG>=0?c[iG]:'')||'',
       (iN>=0?c[iN]:(c[3]||''))||'',
     ];
@@ -447,7 +536,9 @@ function parseCSV(t){
 }
 function normCal(v){
   v=(v||'').trim();
-  return (v==='农历'||v==='阴历')?'农历':'公历';
+  if(v==='农历'||v==='阴历')return '农历';
+  if(v==='公历'||v==='阳历')return '公历';
+  return '自动';   // 留空 / 自动 / 不确定 → 跟随设置里的默认历法
 }
 function toCSV(rows){
   return '姓名,出生日期,过生日,性别,备注\n'
@@ -466,7 +557,9 @@ function fmtMD(d){return d.month+'-'+String(d.day).padStart(2,'0');}
 /* 计算这一行的换算结果 + 未来三年发送日期 */
 function calcRow(r){
   const dt=parseDate(r[1]);
-  const cal=r[2];
+  let cal=r[2];
+  if(cal==='自动')cal=(cfgGet('default_cal')||'公历')==='农历'?'农历':'公历';
+  const tag=r[2]==='自动'?` <span style="color:var(--warn)">（自动→${cal}）</span>`:'';
   if(!dt){
     // 只有月日（如 "08-15"）：公历生日够用，农历生日必须补年份
     if(cal==='农历')
@@ -475,7 +568,7 @@ function calcRow(r){
   }
   const [y,mo,d]=dt;
   if(cal==='公历'){
-    return `<b>公历 ${mo}月${d}日</b><br>
+    return `<b>公历 ${mo}月${d}日</b>${tag}<br>
       <span style="color:var(--dim)">每年固定这天</span>`;
   }
   const l=solar2lunar(y,mo,d);
@@ -486,7 +579,7 @@ function calcRow(r){
     const s=lunarBirthdayInYear(l.month,l.day,l.isLeap,yy);
     pre.push(s?(String(s.month).padStart(2,'0')+'-'+String(s.day).padStart(2,'0')):'—');
   }
-  return `<b>农历 ${l.monthCn}${l.dayCn}</b><br>
+  return `<b>农历 ${l.monthCn}${l.dayCn}</b>${tag}<br>
     <span style="color:var(--dim)">${now}/${now+1}/${now+2} 年发送：<br>
     ${pre.join(' · ')}</span>`;
 }
@@ -498,7 +591,8 @@ function drawRoster(){
     <td><input type="date" value="${r[1]&&parseDate(r[1])?fmt(parseDate(r[1])):''}"
          data-i="${i}" data-f="1"></td>
     <td><select data-i="${i}" data-f="2">
-      <option value="公历"${r[2]!=='农历'?' selected':''}>公历</option>
+      <option value="自动"${r[2]==='自动'?' selected':''}>自动（跟随设置）</option>
+      <option value="公历"${r[2]==='公历'?' selected':''}>公历</option>
       <option value="农历"${r[2]==='农历'?' selected':''}>农历</option></select></td>
     <td><select data-i="${i}" data-f="3">
       <option value=""${r[3]!=='男'&&r[3]!=='女'?' selected':''}>未填</option>
@@ -529,7 +623,7 @@ function fmt(p){return p[0]+'-'+String(p[1]).padStart(2,'0')+'-'+String(p[2]).pa
 function esc(s){return String(s).replace(/"/g,'&quot;')}
 function addRow(){
   const dy=document.getElementById('defYear')?.value;
-  rosterRows.push(['', dy?dy+'-01-01':'', '公历', '', '']);
+  rosterRows.push(['', dy?dy+'-01-01':'', '自动', '', '']);
   drawRoster();
 }
 function delRow(i){rosterRows.splice(i,1);drawRoster()}
@@ -537,13 +631,14 @@ function delRow(i){rosterRows.splice(i,1);drawRoster()}
 function updStat(){
   const el=document.getElementById('rst');
   if(!el)return;
-  let noDate=0,lunar=0,noGender=0,bad=0,noYear=0;
+  let noDate=0,lunar=0,noGender=0,bad=0,noYear=0,auto=0;
   rosterRows.forEach(r=>{
     if(!parseDate(r[1])){
       noDate++;
       if(r[2]==='农历')noYear++;
     }
     if(r[2]==='农历')lunar++;
+    if(r[2]==='自动')auto++;
     if(r[3]!=='男'&&r[3]!=='女')noGender++;
     if(parseDate(r[1])&&r[2]==='农历'){
       const p=parseDate(r[1]);
@@ -553,6 +648,7 @@ function updStat(){
   const parts=[];
   if(noDate)parts.push(`<span style="color:var(--warn)">${noDate} 人没填出生日期</span>`);
   if(lunar)parts.push(`过农历 ${lunar} 人`);
+  if(auto)parts.push(`<span style="color:var(--warn)">自动待定 ${auto} 人（跟随设置：${cfgGet('default_cal')||'公历'}）</span>`);
   if(noGender)parts.push(`性别未填 ${noGender} 人（留空则不用他/她）`);
   if(bad)parts.push(`<span style="color:var(--err)">${bad} 人换算失败</span>`);
   if(noYear)parts.push(`<span style="color:var(--err)">${noYear} 人过农历但出生日期缺年份，必须补全</span>`);
@@ -680,128 +776,124 @@ async function regen(key,newStyle){
 async function vSettings(m){
   await getCfg();
   const g=k=>cfgGet(k);
-  m.innerHTML=`<div class="card"><h2>发送时间（北京时间）</h2>
-    <div class="row"><div style="flex:1"><label>提前一天「明日预告」</label>
-      <input type="number" id="s_eve" value="${parseInt(g('eve_hour'))||21}" min="0" max="23"></div>
-    <div style="flex:1"><label>当天「生日祝福」</label>
-      <input type="number" id="s_day" value="${parseInt(g('day_hour'))||6}" min="0" max="23"></div></div>
-    <div class="hint">改这里只改程序内部判断。<b>还必须同步改 GitHub 的定时任务时刻</b>，
-      否则任务根本不会在那个点启动 —— 见下方「定时任务」。</div></div>
-
-  <div class="card"><h2>生成时机</h2>
-    <div class="row"><div style="flex:1"><label>提前多久自动生成</label>
-      <select id="s_lead">${['0','1h','24h','72h','168h'].map(v=>
-        `<option${g('lead')===v?' selected':''}>${v}</option>`).join('')}</select></div>
-    <div style="flex:1"><label>超时多久不再补发（小时）</label>
-      <input type="number" id="s_grace" value="${parseInt(g('grace_hours'))||12}"></div></div>
-    <div class="hint">「超时不再补发」防止首次运行时把今年已过完的生日一次性刷进群。</div></div>
-
-  <div class="card"><h2>文案规则</h2>
-    <div class="switch"><div class="t"><div>杜绝编造（始终开启）</div>
-      <div class="d">AI 只知道姓名，不许虚构这人的性格、爱好、经历；
-        不写班级、学校、地名；不写作业考试食堂等日常；
-        不用万事如意这类套话。生成后自动校验，违规重写。</div></div>
-      <div class="toggle on" style="pointer-events:none"></div></div>
-    <div class="switch"><div class="t"><div>使用名单备注里的真实信息</div>
-      <div class="d">备注为空时 AI 不得自行想象。想让文案更贴人，
-        去「名单」页填具体细节。</div></div>
-      <div class="toggle on" style="pointer-events:none"></div></div></div>
-
-  <div class="card"><h2>贺卡外观</h2>
-    <div class="switch"><div class="t"><div>配图融入泰来地域元素</div>
-      <div class="d">只用泰湖湿地的湖面、芦苇、荷花、飞鸟、木栈道
-        （县城东郊，据泰来县政府官网）。<b>只影响配图，不进文案。</b>
-        嫩江是东部界河、不穿过县城，故不采用。</div></div>
-      <div class="toggle${g('local_flavor')!=='false'?' on':''}" onclick="tg(this)"></div></div>
-    <div class="row" style="margin-top:10px"><div style="flex:1"><label>配图风格</label>
-      <select id="s_style"><option value="auto"${g('image_style')==='auto'?' selected':''}>自动轮换（每人不同）</option>
-      ${[0,1,2,3,4,5,6,7].map(i=>`<option value="${i}"${g('image_style')===String(i)?' selected':''}>固定风格 ${i}</option>`).join('')}</select></div></div></div>
-
-  <div class="card"><h2>背景方案</h2>
-    <div class="row"><div style="flex:1"><label>出图方式</label>
-      <select id="s_bgmode">
-        <option value="auto"${g('background_mode')==='auto'||!g('background_mode')?' selected':''}>自动（AI 优先，挂起时用本地绘制）</option>
-        <option value="local"${g('background_mode')==='local'?' selected':''}>只用本地绘制（稳定、零成本）</option>
-        <option value="ai"${g('background_mode')==='ai'?' selected':''}>只用 AI 生图（失败则跳过）</option>
+  m.innerHTML=`<div class="card"><h2>① 名单口径</h2>
+    <div class="row"><div style="flex:1"><label>「过生日」填「自动」的同学，统一按哪种历法算</label>
+      <select id="s_defcal">
+        <option value="公历"${(g('default_cal')||'公历')==='公历'?' selected':''}>公历（每年固定月日）</option>
+        <option value="农历"${g('default_cal')==='农历'?' selected':''}>农历（每年公历日期不同）</option>
       </select></div></div>
-    <div class="hint" style="line-height:1.9;margin-top:8px">
-      本地绘制是<b>成品背景</b>，不是灰白占位图：<b>12 套配色 × 6 套构图 = 72 种</b>，
-      按名单序号稳定分配，<b>52 位同学两两不同</b>，连续生成也不会撞款；
-      同一位同学每次拿到同一张，eve 与 day 也不一样。<br>
-      画面为柔和渐变、线描几何、星点与纸纹，简洁不花哨，不出现任何文字或个人信息。
-    </div>
-    <div class="row" style="margin-top:10px"><div style="flex:1">
-      <label>AI 生图平台恢复后</label>
+    <div class="hint" style="line-height:1.9">只影响名单里标「自动」的行，不改动已明确填了公历/农历的同学。
+      改完不用重生成名单；想让贺卡按新口径重算，去「生成」页清理该年份再生成。<br>
+      名单页还有「全部公历 / 全部农历」一键固化按钮。</div></div>
+
+  <div class="card"><h2>② 生图通道</h2>
+    <div class="row"><div style="flex:1"><label>AI 配图走哪条路</label>
+      <select id="s_channel">
+        <option value="auto"${(g('image_channel')||'auto')==='auto'?' selected':''}>自动（魔搭优先，失败转硅基，再不行用本地背景）〔推荐〕</option>
+        <option value="modelscope"${g('image_channel')==='modelscope'?' selected':''}>只用魔搭（需配 MODELSCOPE_KEY）</option>
+        <option value="siliconflow"${g('image_channel')==='siliconflow'?' selected':''}>只用硅基流动 Kolors（当前端点挂起）</option>
+        <option value="local"${g('image_channel')==='local'?' selected':''}>只用本地绘制</option>
+      </select></div></div>
+    <div class="row"><div style="flex:1"><label>背景方案</label>
+      <select id="s_bgmode">
+        <option value="auto"${g('background_mode')!=='local'&&g('background_mode')!=='ai'?' selected':''}>自动（AI 优先，挂起用本地成品背景）</option>
+        <option value="local"${g('background_mode')==='local'?' selected':''}>只用本地绘制</option>
+        <option value="ai"${g('background_mode')==='ai'?' selected':''}>只用 AI（失败则跳过）</option>
+      </select></div>
+      <div style="flex:1"><label>AI 通道恢复后</label>
       <select id="s_recover">
-        <option value="true"${g('ai_recover')!=='false'?' selected':''}>自动换回 AI 图（推荐）</option>
+        <option value="true"${g('ai_recover')!=='false'?' selected':''}>自动换回 AI 图〔推荐〕</option>
         <option value="false"${g('ai_recover')==='false'?' selected':''}>一直用本地背景</option>
       </select></div></div>
-    <div class="row">
+    <div class="hint" style="line-height:1.9">
+      <b>魔搭免费通道</b>：每天 2000 次（单模型 500 次），异步接口支持并发，
+      是当前能正常出 AI 图的路。需要去
+      <code>modelscope.cn/my/myaccesstoken</code> 拿访问令牌（账号需绑定阿里云并实名），
+      填到仓库 <b>Settings → Secrets → Actions</b>，名字叫 <code>MODELSCOPE_KEY</code>。<br>
+      硅基 Kolors 端点挂起时会自动冷却跳过，不再每次白等。<br>
+      本地背景是 12 配色 × 6 构图的成品，按姓名分配、52 人两两不同，不是灰白占位图。</div>
+    <div class="row" style="margin-top:8px">
       <button class="gh sm" onclick="shuffleBg()">换一批配色/构图</button>
-      <span class="hint" style="align-self:center">当前批次：${g('bg_salt')||'1'}</span></div>
-    <div class="hint">换批次只改变配色与构图的分配，不动名单、不动文案；
-      想让贺卡用新批次，需清理该年份再重新生成。<br>
-      AI 生图平台当前挂起时，每次运行开头只探测一张（45 秒），
-      仍不通就立刻继续用本地背景，不会拖死整批。</div></div>
+      <span class="hint" style="align-self:center">当前批次：${g('bg_salt')||'1'}</span></div></div>
 
-  <div class="card"><h2>AI 接口（只读诊断）</h2>
+  <div class="card"><h2>③ 生成速度</h2>
+    <div class="row">
+      <div style="flex:1"><label>每批最多几张</label>
+        <input type="number" id="s_per" value="${parseInt(g('max_per_run'))||12}" min="1" max="200"></div>
+      <div style="flex:1"><label>并发提交几个生图任务</label>
+        <input type="number" id="s_conc" value="${parseInt(g('batch_concurrency'))||6}" min="1" max="20"></div>
+      <div style="flex:1"><label>通道失败冷却（分钟）</label>
+        <input type="number" id="s_cool" value="${parseInt(g('channel_cooldown_min'))||30}" min="0"></div></div>
+    <div class="hint">魔搭异步一张约 45~65 秒，并发 6 个后<b>一批 12 张约 2~3 分钟</b>；
+      整年 104 张约 9 批。每小时半点自动跑一批，一天内可补齐整年，不用一直点。</div></div>
+
+  <div class="card"><h2>④ 发送时间（北京时间）</h2>
+    <div class="row">
+      <div style="flex:1"><label>提前一天「明日预告」</label>
+        <input type="number" id="s_eve" value="${parseInt(g('eve_hour'))||21}" min="0" max="23"></div>
+      <div style="flex:1"><label>当天「生日祝福」</label>
+        <input type="number" id="s_day" value="${parseInt(g('day_hour'))||6}" min="0" max="23"></div>
+      <div style="flex:1"><label>超时不再补发（小时）</label>
+        <input type="number" id="s_grace" value="${parseInt(g('grace_hours'))||12}"></div></div>
+    <div class="hint">改这里只改程序内部判断，<b>还必须同步改 GitHub 的定时任务 cron</b>，
+      否则任务不会在那个点启动。</div></div>
+
+  <div class="card"><h2>⑤ 贺卡外观与文案</h2>
+    <div class="switch"><div class="t"><div>配图融入泰来地域元素</div>
+      <div class="d">只用泰湖湿地意象（县城东郊，据县政府官网），只影响配图、不进文案。
+        嫩江是东部界河、不穿过县城，故不采用。</div></div>
+      <div class="toggle${g('local_flavor')!=='false'?' on':''}" onclick="tg(this)"></div></div>
+    <div class="row" style="margin-top:8px"><div style="flex:1"><label>配图风格</label>
+      <select id="s_style"><option value="auto"${g('image_style')==='auto'?' selected':''}>自动轮换（每人不同）</option>
+      ${[0,1,2,3,4,5,6,7].map(i=>`<option value="${i}"${g('image_style')===String(i)?' selected':''}>固定风格 ${i}</option>`).join('')}</select></div></div>
+    <div class="hint" style="line-height:1.9;margin-top:8px">
+      <b>文案规则（始终开启）</b>：AI 只知道姓名，不许虚构性格/爱好/经历；
+      不提班级学校地名、不写日常生活、不用套话；
+      也禁掉「身体常健、岁岁欢愉」这类半文半白的 AI 腔。
+      生成后自动校验并重写，已有文案也会按新规则复检。</div></div>
+
+  <div class="card"><h2>⑥ 接口诊断（只读）</h2>
     <div class="hint" style="line-height:2">
-      接口地址：${g('text_base_url')?
-        `<code>${esc(g('text_base_url'))}</code>`:
-        '<b style="color:var(--err)">未配置 text_base_url</b>'}<br>
-      文案模型：${g('text_model')?
-        `<code>${esc(g('text_model'))}</code>`:
-        '<b style="color:var(--err)">未配置 text_model</b>'}<br>
-      配图模型：${g('image_model')?
-        `<code>${esc(g('image_model'))}</code>`:
-        '<b style="color:var(--err)">未配置 image_model</b>'}<br>
-      密钥：填在仓库 <b>Settings → Secrets → Actions</b>
-      （<code>AI_TEXT_KEY</code>、<code>AI_IMAGE_KEY</code>），不写在这里。
-    </div>
-    <div class="hint">${(!g('text_base_url')||!g('text_model')||!g('image_model'))?
-      '<b style="color:var(--warn)">⚠ 配置不全会让生成任务失败。</b>'+
-      '新版程序已内置默认配置自愈（缺了会自动补），'+
-      '也可以把最新包里的 config.yaml 覆盖上来彻底修好。':
-      '<span style="color:var(--ok)">✓ 接口配置齐全</span>'}</div>
-    <div class="hint" style="margin-top:8px">
-      <b>余额/限流问题在这里看不出来</b>，要去 Actions 日志看：
-      <code>402 Payment Required</code> = 余额不足需充值；
-      <code>401/403</code> = Key 失效或无权限。<br>
-      遇到 402/401/403 程序会<b>明确失败并停止</b>，不再用占位图生成假贺卡。<br>
-      <code>429 Too Many Requests</code> = 限流（免费生图约每分钟 2 张），
-      不是账户坏了：会<b>跳过该张、不产占位卡</b>，重跑同年份自动补齐。</div></div>
-
-  <div class="card"><h2>安全</h2>
-    <div class="switch"><div class="t"><div>本地凭据不上传</div>
-      <div class="d">data/credentials.local.yaml 已在 .gitignore 里排除</div></div>
-      <div class="toggle on" style="pointer-events:none"></div></div>
-    <div class="hint">QQ 与 AI 的密钥请填在仓库 <b>Settings → Secrets → Actions</b>，不要写进 config.yaml。</div></div>
+      文案接口：${g('text_base_url')?`<code>${esc(g('text_base_url'))}</code>`:'<b style="color:var(--err)">未配置</b>'}
+      ｜模型 <code>${esc(g('text_model')||'—')}</code><br>
+      魔搭生图模型：<code>${esc(g('ms_model')||'Qwen/Qwen-Image-2.1')}</code><br>
+      密钥一律放在仓库 <b>Settings → Secrets → Actions</b>：
+      <code>AI_TEXT_KEY</code>、<code>AI_IMAGE_KEY</code>、<code>MODELSCOPE_KEY</code>，
+      不写在这里。</div>
+    <div class="hint">真实通道状态看首页「现在的状态」；余额/限流报错看 Actions 日志。</div></div>
 
   <div class="card"><div class="row"><button onclick="saveSettings()">保存设置</button></div>
-    <div class="hint">保存后约 1 分钟内在下次运行时生效。</div></div>`;
+    <div class="hint">保存后下一次运行时生效（约 1 分钟内）。</div></div>`;
   window._toggles=document.querySelectorAll('.card .toggle[onclick]');
 }
 function tg(el){el.classList.toggle('on')}
 async function saveSettings(){
   await getCfg();
+  cfgSet('default_cal',document.getElementById('s_defcal').value);
+  cfgSet('image_channel',document.getElementById('s_channel').value);
+  cfgSet('background_mode',document.getElementById('s_bgmode').value);
+  cfgSet('ai_recover',document.getElementById('s_recover').value);
+  cfgSet('max_per_run',document.getElementById('s_per').value);
+  cfgSet('batch_concurrency',document.getElementById('s_conc').value);
+  cfgSet('channel_cooldown_min',document.getElementById('s_cool').value);
   cfgSet('eve_hour',document.getElementById('s_eve').value);
   cfgSet('day_hour',document.getElementById('s_day').value);
-  cfgSet('lead',document.getElementById('s_lead').value);
   cfgSet('grace_hours',document.getElementById('s_grace').value);
   cfgSet('local_flavor',[...document.querySelectorAll('.toggle[onclick]')][0].classList.contains('on')?'true':'false');
   cfgSet('image_style',document.getElementById('s_style').value);
-  cfgSet('background_mode',document.getElementById('s_bgmode').value);
-  cfgSet('ai_recover',document.getElementById('s_recover').value);
-  await saveCfg('时间/外观');
+  await saveCfg('设置');
+  cfgText='';
 }
 async function shuffleBg(){
   await getCfg();
   const n=(parseInt(cfgGet('bg_salt'))||0)+1;
   cfgSet('bg_salt',String(n));
   await saveCfg('换一批背景配色（batch '+n+'）');
+  cfgText='';
   vSettings(document.getElementById('main'));
 }
 
+/* ---------- 生成 ---------- */
 /* ---------- 生成 ---------- */
 async function vGen(m){
   const rs=await runs();
@@ -813,7 +905,7 @@ async function vGen(m){
   let names=[];
   try{ names=parseCSV((await getFile('data/birthdays.csv')).text)
         .map(r=>r[0]).filter(Boolean); }catch(e){ console.warn('名单读取失败',e); }
-  m.innerHTML=`<div class="card"><h2>⚡ 单张测试</h2>
+  m.innerHTML=`<div class="card"><h2>① 单张测试（想验证链路就用这个）</h2>
     <div class="row">
       <div style="flex:2"><label>选一位同学</label>
         <select id="tName">${names.map(n=>`<option>${esc(n)}</option>`).join('')||
@@ -827,65 +919,55 @@ async function vGen(m){
         <input type="checkbox" id="tSend" style="width:18px;height:18px">
         真的发到群（默认只演练打印，不真发）</label></div>
     <div class="row" style="margin-top:8px"><button onclick="runTest()">跑这一张</button></div>
-    <div class="hint" style="line-height:1.9">
-      只处理选中的这一张：<b>生成文案 → 配图 → 合成贺卡 → 演练发送</b>。<br>
-      配图<b>先试 AI 生图</b>；平台挂起时 45 秒内快速失败，改用本地绘制的成品背景顶上，
-      平台恢复后会自动换回 AI 图。全程约 1 分钟，不写发送记录、不污染正式运行。</div></div>
+    <div class="hint" style="line-height:1.9">只做这一张：
+      <b>文案 → 配图 → 合成 → 演练发送</b>，约 1 分钟。
+      不写发送记录、不污染正式运行。</div></div>
 
-  <div class="card"><h2>手动批量生成</h2>
+  <div class="card"><h2>② 批量生成（手动）</h2>
     <div class="row"><div style="flex:1"><label>年份</label><select id="gYear">${opts}</select></div>
       <div style="flex:1"><label>场景</label><select id="gScene">
         <option value="both">两个都要</option><option value="day">只当天</option>
         <option value="eve">只提前一天</option></select></div>
-      <div style="flex:1"><label>连续跑几批</label><select id="gBatches">
-        <option value="1">1 批（4 张）</option>
-        <option value="5" selected>5 批（20 张）</option>
-        <option value="13">13 批（52 张）</option>
-        <option value="26">26 批（104 张，整年）</option></select></div></div>
+      <div style="flex:1"><label>派几批</label><select id="gBatches">
+        <option value="1">1 批（约 12 张）</option>
+        <option value="3">3 批（约 36 张）</option>
+        <option value="9" selected>9 批（整年 104 张）</option>
+        <option value="18">18 批（两年）</option></select></div></div>
     <div class="row" style="margin-top:6px">
       <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt)">
         <input type="checkbox" id="gClean" style="width:18px;height:18px">
-        先清空该年份已产出的文件再生成</label></div>
+        先清空该年份产物再生成</label></div>
     <div class="hint" style="margin-bottom:10px;line-height:1.9">
-      每批只做 <b>4 张</b>，做完干净结束；已存在的文件自动跳过，所以连续派发几批
-      就是「断点续跑」，不会重复、也不会把生图接口挤挂。<br>
-      <b>什么时候勾清空</b>：换了文案规则、换了背景方案，或旧产物只有 day 没有 eve。
-      不勾的话已存在的文件会跳过、不重做。</div>
-    <div class="row"><button onclick="runGen()">开始生成</button></div>
-    <div class="hint">任务在同一个队列里排队，依次执行；不点也没关系，
-      <b>每小时半点会自动补一批</b>，一天最多 96 张。</div></div>
+      每批 12 张、配图并发 6 个任务，<b>约 2~3 分钟一批</b>；任务在队列里依次执行。
+      已生成的自动跳过，所以派几批就是断点续跑。<br>
+      <b>什么时候勾清空</b>：改了文案规则、换了默认历法或背景方案。
+      不勾就只补缺的。<br>
+      <b>不点也行</b>：每小时半点自动补一批，一天内可补齐整年。</div>
+    <div class="row"><button onclick="runGen()">开始生成</button></div></div>
 
-  <div class="card"><h2>🎨 配图来源 / 换回 AI 图</h2>
+  <div class="card"><h2>③ 配图来源 / 换回 AI 图</h2>
     <div class="hint" style="line-height:1.9;margin-bottom:10px">
-      AI 生图平台（硅基流动 Kolors）当前可能挂起。挂起时用<b>本地绘制的成品背景</b>顶上，
-      每张都按姓名分配专属配色，不是灰白占位图；旁边会留一个 <code>.local</code> 标记。<br>
-      <b>平台恢复后，每次运行开头会自动把标记里的卡换回真正的 AI 图</b>，不用手动折腾。</div>
+      AI 通道不通时用本地成品背景顶上，并留 <code>.local</code> 标记。
+      通道恢复后<b>每次运行开头自动把标记里的卡换回真 AI 图</b>，不用手动折腾。</div>
     <div class="row"><button class="gh" onclick="scanBg()">查看配图来源</button>
-      <button class="gh" onclick="tryRecover()">立刻尝试换回 AI 图</button></div>
+      <button class="gh" onclick="tryRecover()">立刻尝试换回</button></div>
     <div class="hint" id="bgInfo" style="margin-top:10px">点「查看配图来源」开始。</div></div>
 
-  <div class="card"><h2>🧹 清理产物</h2>
+  <div class="card"><h2>④ 清理与其他</h2>
     <div class="row">
       <div style="flex:1"><label>清理哪个年份</label>
-        <select id="cYear">
-          <option value="all">全部年份</option>
-          ${yearsAll.map(y=>`<option>${y}</option>`).join('')}
+        <select id="cYear"><option value="all">全部年份</option>
+          ${yearsAll.map(v=>`<option>${v}</option>`).join('')}
           ${[y,y+1,y+2].filter(v=>!yearsAll.includes(String(v))).map(v=>`<option>${v}</option>`).join('')}
         </select></div>
-      <div style="flex:2"><label>&nbsp;</label>
-        <button class="danger" onclick="runClean()">清空</button></div></div>
-    <div class="hint" style="line-height:1.9">
-      <b>直接删，秒级生效，不用等 Actions。</b>
-      删的是选中年头的 <code>cards/</code>、<code>data/copy/</code>、
-      <code>data/img/</code> 里 <code>年份_姓名_场景</code> 格式的文件。<br>
-      <b>名单（birthdays.csv）不受影响。</b></div></div>
-
-  <div class="card"><h2>其它任务</h2>
-    <div class="row">
-      <button class="gh" onclick="runRaw('rebuild')">重新合成全部（按现有文案）</button>
-      <button class="gh" onclick="runRaw('dry')">演练一次（只打印不真发）</button>
-      <button class="gh" onclick="runRaw('send')">立即发送（到点的才发）</button></div>
-    <div class="hint">「重新合成全部」不调 AI、不受每批 4 张限制。</div></div>
+      <button class="danger" onclick="runClean()">清空产物</button></div>
+    <div class="row" style="margin-top:10px">
+      <button class="gh sm" onclick="runRaw('rebuild')">重新合成全部</button>
+      <button class="gh sm" onclick="runRaw('dry')">演练一次</button>
+      <button class="gh sm" onclick="runRaw('send')">立即发送</button></div>
+    <div class="hint" style="line-height:1.9">清理直接删、秒级生效，只删
+      <code>年份_姓名_场景</code> 格式的产物，<b>名单不受影响</b>。
+      「重新合成全部」按现有文案重拼贺卡，不调 AI。</div></div>
 
   <div class="card"><h2>运行记录</h2><div id="runlist">载入中…</div>
     <div class="row" style="margin-top:10px"><button class="gh sm" onclick="render()">刷新</button></div></div>`;
@@ -920,7 +1002,8 @@ async function runGen(){
   const y=document.getElementById('gYear').value,sc=document.getElementById('gScene').value;
   const cl=document.getElementById('gClean')?.checked?'true':'false';
   const b=parseInt(document.getElementById('gBatches')?.value||'1',10);
-  if(b>1 && !confirm(`将连续派发 ${b} 批（每批 4 张，共约 ${b*4} 张）。\n`+
+  const per=parseInt(cfgGet('max_per_run'))||12;
+  if(b>1 && !confirm(`将连续派发 ${b} 批（每批约 ${per} 张，共约 ${b*per} 张）。\n`+
     '任务会在同一个队列里依次执行，不会并发挤挂生图接口。\n继续？'))return;
   // 清空只能在第一批做，否则后面几批会把前面刚生成的又清掉
   for(let i=0;i<b;i++){
@@ -976,12 +1059,12 @@ async function scanBg(){
       +(local.length?`<br><span class="hint">样例：${local.slice(0,5).map(esc).join('、')}`
         +(local.length>5?' …':'')+'</span>':'')
       +`<div class="hint" style="margin-top:8px">本地顶上的卡是成品、能正常发送；`
-      +`平台恢复后每次运行会自动换 ${'4'} 张回 AI 图，无需手动操作。</div>`;
+      +`平台恢复后每次运行会自动换回几张，无需手动操作。</div>`;
   }catch(e){el.innerHTML='统计失败：'+esc(e.message);}
 }
 async function tryRecover(){
   await dispatch('daily.yml',{mode:'generate',year:'',scene:'both',target:'',clean:'false'});
-  toast('已启动一次尝试：先换回 AI 图，再补 4 张');
+  toast('已启动一次尝试：先换回 AI 图，再补一批');
   setTimeout(render,1500);
 }
 
@@ -1027,21 +1110,36 @@ async function runRaw(mode){
 
 /* ---------- 说明 ---------- */
 function vHelp(){
-  return `<div class="card"><h2>怎么用</h2>
-    <p><b>改文案</b>：贺卡 → 点开某张 → 改文字 → 保存。贺卡自动重做，配图不变。</p>
-    <p><b>加同学</b>：名单 → 加一行 → 保存 → 生成 → 选年份 → 开始生成。<br>
-      只补新同学的，已生成的不会重做。</p>
-    <p><b>改发送时刻</b>：设置里改了还不够，必须同时改
-      <code>.github/workflows/daily.yml</code> 里最上面两行 cron。
-      cron 用的是 UTC 时间，北京时间减 8 小时。</p>
-    <p><b>每年自动续期</b>：12 月 20 日自动派发下一年的分批生成任务，
-      剩余部分由每小时半点的定时任务补齐，不用管。</p></div>
+  return `<div class="card"><h2>全流程（按顺序，一次就够）</h2>
+    <div style="line-height:2.1">
+    <b>1 · 名单</b>　填出生日期（含年份），「过生日」确定的选公历/农历，
+      不确定的选「自动」，统一由「设置 → 默认历法」开关控制；也可一键固化。<br>
+    <b>2 · 生图通道</b>　想用真 AI 图：去
+      <code>modelscope.cn/my/myaccesstoken</code> 取访问令牌（账号需绑定阿里云并实名），
+      存进仓库 <b>Settings → Secrets → Actions</b>，名字 <code>MODELSCOPE_KEY</code>。
+      免费、每天 2000 次。不配也能用，只是背景走本地绘制。<br>
+    <b>3 · 试一张</b>　「生成 → 单张测试」跑一张，确认文案和配图都正常。<br>
+    <b>4 · 批量生成</b>　「生成 → 批量生成」选年份、派 9 批＝整年；
+      或干脆不管，每小时半点自动补一批，一天内补齐。<br>
+    <b>5 · 日常</b>　定时任务每天 21:00 发预告、06:00 发祝福；
+      12 月 20 日自动派发下一年的生成任务。不用管。</div></div>
+
+  <div class="card"><h2>几个开关在哪</h2>
+    <div class="hint" style="line-height:2">
+      「过生日=自动」按哪种历法 → 设置 ①<br>
+      AI 配图走哪条路 / 恢复后自动换回 → 设置 ②<br>
+      每批几张、并发几个、冷却多久 → 设置 ③<br>
+      发送时刻 → 设置 ④（改完还要同步改 <code>daily.yml</code> 的 cron，UTC 时间）<br>
+      地域元素、配图风格 → 设置 ⑤</div></div>
+
   <div class="card"><h2>常见问题</h2>
-    <p><b>贺卡一直没变？</b>先去 Actions 看任务是不是绿色 ✓，红色就点进去看报错。</p>
-    <p><b>配图不像 AI 画的？</b>多半是 AI 生图平台挂起，暂时用本地绘制的成品背景顶上。
-      去「生成 → 🎨 配图来源」看张数；平台恢复后会自动换回 AI 图。
-      Key 问题才去 Secrets 检查 <code>AI_TEXT_KEY</code> / <code>AI_IMAGE_KEY</code>。</p>
-    <p><b>群里收不到？</b>群设置 → 机器人 → 「主动在群聊内发言」开关必须打开。</p></div>`;
+    <div style="line-height:2">
+    <p><b>配图不像 AI 画的？</b>多半是 AI 通道挂起，用本地成品背景顶上（每人不同，非灰白占位）。
+      首页能看到哪条通道在冷却；配好 <code>MODELSCOPE_KEY</code> 后会自动换成真 AI 图。</p>
+    <p><b>改了名单/历法，贺卡没变？</b>「生成 → 清空产物」选该年份，再生成一次。</p>
+    <p><b>群里收不到？</b>群设置 → 机器人 →「主动在群聊内发言」必须打开。</p>
+    <p><b>任务红色 ✗？</b>去 Actions 点进去看日志；402=余额、401/403=Key、429=限流。</p>
+    <p><b>想改某张的文案？</b>贺卡 → 点开那张 → 改文字 → 保存，贺卡自动重做，配图不变。</p></div></div>`;
 }
 
 /* ---------- 启动 ---------- */
