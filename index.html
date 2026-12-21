@@ -548,7 +548,9 @@ async function vHome(){
       ${new Date(r.created_at).toLocaleString('zh-CN')}</span></div>`}).join('')
       ||'<div class="hint">还没有运行记录</div>';
 
-  const prog=[y,y2].map(k=>{
+  // 年份不写死：有产物的年份 ∪ 当年 ∪ 明年，跨年自动滚动，可一直用下去
+  const showYears=[...new Set([...Object.keys(cd),y,y2])].sort();
+  const prog=showYears.map(k=>{
     const v=cd[k]||{day:0,eve:0},n=v.day+v.eve;
     const p=goal?Math.min(100,Math.round(n/goal*100)):0;
     return `<div style="margin:10px 0"><div class="hint" style="margin:0">
@@ -570,7 +572,7 @@ async function vHome(){
     </div></div>
   ${action?`<div class="row" style="margin-bottom:12px">${action}</div>`:''}
 
-  <details class="fold"><summary>贺卡进度 <span>按年份 · 目标 ${goal} 张</span></summary>
+  <details class="fold"><summary>贺卡进度 <span>按年份自动滚动 · 每年目标 ${goal} 张</span></summary>
     <div class="body">${prog}
       <div class="hint">两套都发的同学算 2 个口径；每口径出预告 + 祝福各一张。</div></div></details>
 
@@ -590,6 +592,7 @@ let rosterRows=[];
 async function vRoster(m){
   const {text}=await getFile('data/birthdays.csv');
   rosterRows=parseCSV(text);
+  rosterOrig=rosterRows.map(r=>r.slice());
   m.innerHTML=`<div class="card"><h2>班级名单</h2>
     <div class="hint" style="margin-bottom:10px;line-height:1.9">
       <b>出生日期一律填公历</b>（含年份，点输入框会弹出日历）。<br>
@@ -625,7 +628,8 @@ async function vRoster(m){
       <button class="gh sm" onclick="bulkCal('公历')">全部仅公历</button>
       <button class="gh sm" onclick="bulkCal('农历')">全部仅农历</button></div>
     <div class="hint" id="rst"></div>
-    <div class="hint">保存后记得去「生成」里为新同学补生成贺卡。</div></div>`;
+    <div class="hint"><b>保存即生效</b>：改了谁的信息，就自动删掉谁的旧贺卡、
+      文案、配图，并只重新生成这一个人；没改的人完全不动。</div></div>`;
   drawRoster();
 }
 async function bulkCal(v){
@@ -799,12 +803,49 @@ function updStat(){
   el.innerHTML+=`<br><span class="hint">共 ${mouths} 个生日口径 × 2 场景 = 每年 ${mouths*2} 张贺卡</span>`;
 }
 
+let rosterOrig=[];
+const rowSig=r=>r.slice(0,5).map(x=>String(x||'').trim()).join('|');
+
+/* 保存名单 → 只重建信息变了的那几个人。
+   对比快照找出 changed / removed，删掉这些人全部产物，再派发带 names 的生成。
+   没改的人一个文件都不碰，也不用等整年重跑。 */
+async function regenChanged(changed,removed){
+  const affected=[...new Set([...changed,...removed])];
+  if(!affected.length)return 0;
+  const paths=[];
+  for(const d of ['cards','data/copy','data/img']){
+    const fs=await listDir(d);
+    for(const f of fs){
+      if(f.type!=='file')continue;
+      const m=f.name.match(/^\d{4}_([^_]+)_/);
+      if(m&&affected.includes(m[1]))paths.push(d+'/'+f.name);
+    }
+  }
+  let deleted=0;
+  if(paths.length){await deletePaths(paths);deleted=paths.length;}
+  if(changed.length){
+    await dispatch('daily.yml',{mode:'generate',scene:'both',year:'',target:'',
+      names:changed.join(','),clean:'false'});
+  }
+  return deleted;
+}
 async function saveRoster(){
   const bad=rosterRows.filter(r=>!r[0]||!parseDate(r[1]));
   if(bad.length){toast(`有 ${bad.length} 行没填姓名或出生日期`);return}
+  const old=new Map((rosterOrig||[]).map(r=>[r[0],rowSig(r)]));
+  const cur=new Map(rosterRows.map(r=>[r[0],rowSig(r)]));
+  const changed=[...cur.keys()].filter(n=>old.get(n)!==cur.get(n));
+  const removed=[...old.keys()].filter(n=>!cur.has(n));
   await putFile('data/birthdays.csv',toCSV(rosterRows),'更新班级名单');
-  toast('名单已保存 ✓');
-  setTimeout(()=>{clearCache();render()},800);
+  rosterOrig=rosterRows.map(r=>r.slice());
+  if(changed.length||removed.length){
+    try{
+      const del=await regenChanged(changed,removed);
+      toast(`名单已保存 ✓ 自动重生成 ${changed.length} 人`
+        +(del?`（清理旧产物 ${del} 个）`:''));
+    }catch(e){toast('名单已保存，但自动重生成失败：'+e.message);}
+  }else toast('名单已保存 ✓（没有信息变化，无需重生成）');
+  setTimeout(()=>{clearCache();render()},1200);
 }
 
 /* ---------- 贺卡 ---------- */
@@ -953,8 +994,10 @@ async function vSettings(m){
         <input type="number" id="s_day" value="${parseInt(g('day_hour'))||6}" min="0" max="23"></div>
       <div style="flex:1"><label>可补发窗口（小时）</label>
         <input type="number" id="s_grace" value="${parseInt(g('grace_hours'))||24}"></div></div>
-    <div class="hint">提前 ${esc(lead)} 生成第二天的预告/祝福；GitHub 负载延迟时，
-      下一个 30 分钟窗口自动补发，窗口内一直有效。改这两个时刻即刻生效，
+    <div class="hint"><b>分秒不差</b>：目标前 8 分钟会启动一次运行，
+      sleep 到 21:00:00 / 06:00:00 整秒发送，把 GitHub cron 的启动抖动完全吸收；
+      万一那次被丢弃，下一个 30 分钟窗口自动补发（窗口内一直有效）。<br>
+      提前 ${esc(lead)} 生成第二天的预告/祝福。改这两个时刻即刻生效，
       不用动 cron（cron 只决定多久检查一次）。</div></div>
 
   <div class="card"><div class="row" style="margin:0">
@@ -994,7 +1037,10 @@ async function vSettings(m){
         <option value="false"${g('ai_recover')==='false'?' selected':''}>一直用本地背景</option>
       </select></div></div>
     <div class="hint">魔搭免费通道需在仓库 Secrets 配 <code>MODELSCOPE_KEY</code>
-      （modelscope.cn/my/myaccesstoken，账号需绑阿里云并实名）。</div>
+      （modelscope.cn/my/myaccesstoken，账号需绑阿里云并实名）。<br>
+      <b>免费不等于无限</b>：魔搭约 2000 次/日、单模型 ≤500；硅基免费模型限速固定
+      （生图账户级 IPM 2 / IPD 400），且免费模型可能下线。只有「本地绘制」兜底
+      才是零注册、零额度限制。</div>
     <div class="row" style="margin-top:8px">
       <button class="gh sm" onclick="shuffleBg()">换一批配色/构图</button>
       <span class="hint" style="margin:0">当前批次：${g('bg_salt')||'1'}</span></div>
@@ -1069,9 +1115,11 @@ async function vGen(m){
   const files=await listDir('cards');
   const yearsAll=[...new Set(files.filter(f=>/^\d{4}_/.test(f.name))
     .map(f=>f.name.slice(0,4)))].sort();
-  let names=[];
-  try{ names=parseCSV((await getFile('data/birthdays.csv')).text)
-        .map(r=>r[0]).filter(Boolean); }catch(e){ console.warn('名单读取失败',e); }
+  let names=[],rosterAll=[];
+  try{ rosterAll=parseCSV((await getFile('data/birthdays.csv')).text);
+       names=rosterAll.map(r=>r[0]).filter(Boolean); }
+  catch(e){ console.warn('名单读取失败',e); }
+  window._rosterAll=rosterAll;
   m.innerHTML=`${autoOn?'':`<div class="banner off">⏸ <b>名单未就绪，自动生成已暂停</b><br>
     定时任务不会再自动补贺卡。下面两个按钮都是<b>手动</b>的：名单改完前建议只用「单张测试」，
     别点「批量生成」，免得又产出一堆基于半截名单的卡。</div>`}
@@ -1082,6 +1130,7 @@ async function vGen(m){
         <select id="tName">${names.map(n=>`<option>${esc(n)}</option>`).join('')||
           '<option value="">（名单读取失败，去「名单」页看看）</option>'}</select></div>
       <div style="flex:1"><label>年份</label><select id="tYear">${opts}</select></div>
+      <div style="flex:1"><label>口径</label><select id="tCal"></select></div>
       <div style="flex:1"><label>场景</label><select id="tScene">
         <option value="eve">明日预告</option>
         <option value="day">生日祝福</option></select></div></div>
@@ -1146,6 +1195,19 @@ async function vGen(m){
   <h2>运行记录</h2><div id="runlist">载入中…</div>
     <div class="row" style="margin-top:10px"><button class="gh sm" onclick="clearCache();render()">刷新</button></div></div>`;
   paintRuns(rs);
+  const tn=document.getElementById('tName');
+  if(tn)tn.onchange=paintTestCals;
+  paintTestCals();
+}
+function paintTestCals(){
+  const sel=document.getElementById('tCal');if(!sel)return;
+  const n=(document.getElementById('tName')||{}).value||'';
+  const r=(window._rosterAll||[]).find(x=>x[0]===n);
+  let cal=r?r[2]:'公历';
+  if(cal==='自动')cal=(cfgGet('default_cal')||'公历')==='农历'?'农历':'公历';
+  const cals=cal==='公历+农历'?['公历','农历']:[cal];
+  const old=sel.value;
+  sel.innerHTML=cals.map(c=>`<option${c===old?' selected':''}>${c}</option>`).join('');
 }
 async function paintRuns(rs){
   const el=document.getElementById('runlist');if(!el)return;
@@ -1159,9 +1221,10 @@ async function runTest(){
   const n=document.getElementById('tName').value;
   const y=document.getElementById('tYear').value;
   const sc=document.getElementById('tScene').value;
+  const cal=document.getElementById('tCal').value||'公历';
   const real=document.getElementById('tSend').checked;
   if(!n){toast('没读到名单，去「名单」页确认一下');return}
-  const key=`${y}_${n}_${sc}`;
+  const key=`${y}_${n}_${cal}_${sc}`;
   if(real && !confirm(
     `确定真的往群里发一条吗？\n\n目标：${key}\n`+
     '这会立刻往 QQ 群发一条祝福，且不受真实生日日期限制。\n'+
@@ -1296,11 +1359,15 @@ function vHelp(){
 
   <h2 style="margin-top:16px">常见问题</h2>
   <div style="line-height:2">
-    <b>发送晚了？</b>GitHub 整点负载高会延迟或丢弃定时任务，现在用奇数分钟
-    每 30 分钟轮询，最坏一个窗口内补发；贺卡未就绪时不发纯文字，等下轮带图补。<br>
+    <b>发送晚了？</b>GitHub 整点负载高会延迟或丢弃定时任务。现在目标前 8 分钟
+    先启动、进程内等到整秒再发；万一那次被丢弃，30 分钟轮询内自动补发。
+    贺卡未就绪时不发纯文字，等下轮带图补。<br>
     <b>配图不像 AI 画的？</b>AI 通道挂起时用本地成品背景顶上，首页能看到冷却状态，
     通道恢复后自动换回真 AI 图。<br>
-    <b>改了名单/历法？</b>「生成 → 更多操作 → 清空产物」选该年份，再生成一次。<br>
+    <b>改了某个人的信息？</b>保存名单时自动删掉 TA 的旧贺卡/文案/配图，
+      并只重生成这一个人，其他 51 人完全不动。<br>
+    <b>年份会用完吗？</b>不会。生成/发送/年度派发都按当前年动态算，
+      2027 年是 2027+2028，2028 年是 2028+2029，高考后不停止也照常跑。<br>
     <b>群里收不到？</b>群设置 → 机器人 →「主动在群聊内发言」必须打开。</div>`;
 }
 
