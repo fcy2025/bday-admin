@@ -994,8 +994,9 @@ async function vSettings(m){
         <input type="number" id="s_day" value="${parseInt(g('day_hour'))||6}" min="0" max="23"></div>
       <div style="flex:1"><label>可补发窗口（小时）</label>
         <input type="number" id="s_grace" value="${parseInt(g('grace_hours'))||24}"></div></div>
-    <div class="hint"><b>分秒不差</b>：目标前 8 分钟会启动一次运行，
-      sleep 到 21:00:00 / 06:00:00 整秒发送，把 GitHub cron 的启动抖动完全吸收；
+    <div class="hint"><b>分秒不差</b>：目标前 8～10 分钟启动一次运行（GitHub 前置
+      cron 或外部定时器），sleep 到 21:00:00 / 06:00:00 整秒发送，
+      把 cron 的启动抖动完全吸收；
       万一那次被丢弃，下一个 30 分钟窗口自动补发（窗口内一直有效）。<br>
       提前 ${esc(lead)} 生成第二天的预告/祝福。改这两个时刻即刻生效，
       不用动 cron（cron 只决定多久检查一次）。</div></div>
@@ -1040,7 +1041,9 @@ async function vSettings(m){
       （modelscope.cn/my/myaccesstoken，账号需绑阿里云并实名）。<br>
       <b>免费不等于无限</b>：魔搭约 2000 次/日、单模型 ≤500；硅基免费模型限速固定
       （生图账户级 IPM 2 / IPD 400），且免费模型可能下线。只有「本地绘制」兜底
-      才是零注册、零额度限制。</div>
+      才是零注册、零额度限制。<br>
+      <b>当前档位</b>：本地优先，关键路径零 AI 依赖 → 发送分秒不差、生成秒级、
+      全程免费；AI 图只在后台异步回填，锦上添花。</div>
     <div class="row" style="margin-top:8px">
       <button class="gh sm" onclick="shuffleBg()">换一批配色/构图</button>
       <span class="hint" style="margin:0">当前批次：${g('bg_salt')||'1'}</span></div>
@@ -1170,8 +1173,9 @@ async function vGen(m){
     <span>配图来源 · 清理 · 演练 · 运行记录</span></summary><div class="body">
   <h2>配图来源 / 换回 AI 图</h2>
     <div class="hint" style="line-height:1.9;margin-bottom:10px">
-      AI 通道不通时用本地成品背景顶上，并留 <code>.local</code> 标记。
-      通道恢复后<b>每次运行开头自动把标记里的卡换回真 AI 图</b>，不用手动折腾。</div>
+      贺卡一律先用本地成品背景生成（秒级、不依赖 AI），并留 <code>.local</code> 标记。
+      AI 通道可用时<b>每 6 小时最多试一次</b>把标记里的卡换回真 AI 图，
+      失败不影响任何发送；想立刻试就点右边按钮。</div>
     <div class="row"><button class="gh" onclick="scanBg()">查看配图来源</button>
       <button class="gh" onclick="tryRecover()">立刻尝试换回</button></div>
     <div class="hint" id="bgInfo" style="margin-top:10px">点「查看配图来源」开始。</div>
@@ -1359,11 +1363,12 @@ function vHelp(){
 
   <h2 style="margin-top:16px">常见问题</h2>
   <div style="line-height:2">
-    <b>发送晚了？</b>GitHub 整点负载高会延迟或丢弃定时任务。现在目标前 8 分钟
-    先启动、进程内等到整秒再发；万一那次被丢弃，30 分钟轮询内自动补发。
-    贺卡未就绪时不发纯文字，等下轮带图补。<br>
-    <b>配图不像 AI 画的？</b>AI 通道挂起时用本地成品背景顶上，首页能看到冷却状态，
-    通道恢复后自动换回真 AI 图。<br>
+    <b>发送晚了？</b>GitHub 定时任务可能延迟或被丢弃。现在目标前先启动、
+      进程内等到整秒再发；<b>最稳是接一个外部定时器</b>（README 有复制粘贴配置，
+      只需注册一次）。万一那次被丢弃，30 分钟轮询内自动补发。
+      贺卡未就绪时不发纯文字，等下轮带图补。<br>
+    <b>配图不像 AI 画的？</b>默认就是本地成品背景（零网络、秒级、无限免费），
+    AI 通道可用时每 6 小时最多自动回填一次，不发通知也不影响发送。<br>
     <b>改了某个人的信息？</b>保存名单时自动删掉 TA 的旧贺卡/文案/配图，
       并只重生成这一个人，其他 51 人完全不动。<br>
     <b>年份会用完吗？</b>不会。生成/发送/年度派发都按当前年动态算，
