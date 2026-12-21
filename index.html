@@ -1001,6 +1001,22 @@ async function vSettings(m){
       提前 ${esc(lead)} 生成第二天的预告/祝福。改这两个时刻即刻生效，
       不用动 cron（cron 只决定多久检查一次）。</div></div>
 
+  <div class="card"><h2>配图档位</h2>
+    <div class="row">
+      <div style="flex:1"><label>贺卡背景从哪来</label>
+        <select id="s_bgmode">
+          <option value="local"${g('background_mode')!=='auto'&&g('background_mode')!=='ai'?' selected':''}>本地优先〔推荐：秒级 · 稳 · 免费〕</option>
+          <option value="auto"${g('background_mode')==='auto'?' selected':''}>AI 优先（慢，可能排队）</option>
+          <option value="ai"${g('background_mode')==='ai'?' selected':''}>只用 AI（失败跳过）</option>
+        </select></div>
+      <div style="flex:1"><label>本地配色/构图批次</label>
+        <div class="row" style="margin:0">
+          <button class="gh sm" onclick="shuffleBg()">换一批</button>
+          <span class="hint" style="margin:0">当前第 ${g('bg_salt')||'1'} 批</span></div></div></div>
+    <div class="hint">当前档位下，贺卡一律用本地绘制成品背景（12 配色 × 6 构图，
+      每人不同），<b>不依赖 AI 接口</b>：发送分秒不差、生成秒级、全程免费。
+      换批次会重新分配配色，不影响文案与已发送记录。</div></div>
+
   <div class="card"><div class="row" style="margin:0">
     <button onclick="saveSettings()">保存设置</button></div>
     <div class="hint">保存后下一次轮询生效。</div></div>
@@ -1016,61 +1032,54 @@ async function vSettings(m){
       两套都发 / 仅公历 / 仅农历。</div></div></details>
 
   <details class="fold"><summary>高级设置
-    <span>生图通道 · 生成速度 · 外观 · 接口诊断</span></summary><div class="body">
+    <span>AI 回填 · 速度 · 外观 · 接口诊断</span></summary><div class="body">
 
-    <h2>生图通道</h2>
-    <div class="row"><div style="flex:1"><label>AI 配图走哪条路</label>
+    <h2>AI 图回填（可选）</h2>
+    <div class="hint" style="margin-bottom:10px">只影响「要不要把本地背景悄悄换成 AI 图」，
+      <b>不影响任何发送与正常生成</b>。默认每 6 小时最多试一次、每次最多 8 张，
+      失败静默跳过；想立刻试去「生成 → 更多操作 → 立刻尝试换回」。</div>
+    <div class="row"><div style="flex:1"><label>回填走哪条路</label>
       <select id="s_channel">
-        <option value="auto"${(g('image_channel')||'auto')==='auto'?' selected':''}>自动（魔搭优先，失败转硅基）〔推荐〕</option>
+        <option value="auto"${(g('image_channel')||'auto')==='auto'?' selected':''}>自动（魔搭优先，失败转硅基）</option>
         <option value="modelscope"${g('image_channel')==='modelscope'?' selected':''}>只用魔搭</option>
         <option value="siliconflow"${g('image_channel')==='siliconflow'?' selected':''}>只用硅基 Kolors</option>
-        <option value="local"${g('image_channel')==='local'?' selected':''}>只用本地绘制</option>
-      </select></div></div>
-    <div class="row"><div style="flex:1"><label>背景方案</label>
-      <select id="s_bgmode">
-        <option value="auto"${g('background_mode')!=='local'&&g('background_mode')!=='ai'?' selected':''}>自动（AI 优先，挂起用本地背景）</option>
-        <option value="local"${g('background_mode')==='local'?' selected':''}>只用本地绘制</option>
-        <option value="ai"${g('background_mode')==='ai'?' selected':''}>只用 AI（失败跳过）</option>
+        <option value="local"${g('image_channel')==='local'?' selected':''}>不回填（纯本地）</option>
       </select></div>
-      <div style="flex:1"><label>通道恢复后</label>
+      <div style="flex:1"><label>允许自动回填</label>
       <select id="s_recover">
-        <option value="true"${g('ai_recover')!=='false'?' selected':''}>自动换回 AI 图</option>
-        <option value="false"${g('ai_recover')==='false'?' selected':''}>一直用本地背景</option>
+        <option value="true"${g('ai_recover')!=='false'?' selected':''}>开（每 6 小时最多一次）</option>
+        <option value="false"${g('ai_recover')==='false'?' selected':''}>关（一直用本地背景）</option>
       </select></div></div>
-    <div class="hint">魔搭免费通道需在仓库 Secrets 配 <code>MODELSCOPE_KEY</code>
+    <div class="hint">魔搭通道需在仓库 Secrets 配 <code>MODELSCOPE_KEY</code>
       （modelscope.cn/my/myaccesstoken，账号需绑阿里云并实名）。<br>
       <b>免费不等于无限</b>：魔搭约 2000 次/日、单模型 ≤500；硅基免费模型限速固定
-      （生图账户级 IPM 2 / IPD 400），且免费模型可能下线。只有「本地绘制」兜底
-      才是零注册、零额度限制。<br>
-      <b>当前档位</b>：本地优先，关键路径零 AI 依赖 → 发送分秒不差、生成秒级、
-      全程免费；AI 图只在后台异步回填，锦上添花。</div>
-    <div class="row" style="margin-top:8px">
-      <button class="gh sm" onclick="shuffleBg()">换一批配色/构图</button>
-      <span class="hint" style="margin:0">当前批次：${g('bg_salt')||'1'}</span></div>
+      （生图账户级 IPM 2 / IPD 400），且免费模型可能下线。所以 AI 只放在回填层，
+      关键路径靠本地绘制，零注册、零额度限制。</div>
 
     <h2 style="margin-top:18px">生成速度</h2>
     <div class="row">
       <div style="flex:1"><label>每批几张</label>
         <input type="number" id="s_per" value="${parseInt(g('max_per_run'))||12}" min="1" max="200"></div>
-      <div style="flex:1"><label>配图并发</label>
+      <div style="flex:1"><label>配图并发（仅 AI 档生效）</label>
         <input type="number" id="s_conc" value="${parseInt(g('batch_concurrency'))||6}" min="1" max="20"></div>
-      <div style="flex:1"><label>通道冷却（分）</label>
+      <div style="flex:1"><label>通道冷却（分，仅 AI 档）</label>
         <input type="number" id="s_cool" value="${parseInt(g('channel_cooldown_min'))||30}" min="0"></div></div>
-    <div class="hint">魔搭异步一张 45～65 秒，并发 6 个后一批约 2～3 分钟。</div>
+    <div class="hint">本地优先档下，每批 12 张约几秒完成，后两项用不上；
+      切到 AI 优先档时，魔搭异步一张 45～65 秒，并发 6 个后一批约 2～3 分钟。</div>
 
     <h2 style="margin-top:18px">贺卡外观</h2>
     <div class="switch"><div class="t"><div>配图融入泰来地域元素</div>
       <div class="d">只用泰湖湿地意象，只影响配图、不进文案</div></div>
       <div class="toggle${g('local_flavor')!=='false'?' on':''}" onclick="tg(this)"></div></div>
     <div class="row" style="margin-top:8px"><div style="flex:1"><label>配图风格</label>
-      <select id="s_style"><option value="auto"${g('image_style')==='auto'?' selected':''}>自动轮换（每人不同）</option>
+      <select id="s_style"><option value="auto"${g('image_style')!=='auto'?'':' selected'}>自动轮换（每人不同）</option>
       ${[0,1,2,3,4,5,6,7].map(i=>`<option value="${i}"${g('image_style')===String(i)?' selected':''}>固定风格 ${i}</option>`).join('')}</select></div></div>
 
     <h2 style="margin-top:18px">接口诊断（只读）</h2>
     <div class="hint" style="line-height:2">
       文案接口：${g('text_base_url')?`<code>${esc(g('text_base_url'))}</code>`:'<b style="color:var(--err)">未配置</b>'}
-      ｜<code>${esc(g('text_model')||'—')}</code><br>
-      魔搭生图：<code>${esc(g('ms_model')||'Qwen/Qwen-Image-2.1')}</code><br>
+      ｜<code>${esc(g('text_model')||'—')}</code>（每年约 186 条，限速绰绰有余）<br>
+      魔搭生图（仅回填用）：<code>${esc(g('ms_model')||'Qwen/Qwen-Image-2.1')}</code><br>
       密钥在仓库 Settings → Secrets → Actions，不写在这里。</div>
   </div></details>
 
@@ -1175,7 +1184,8 @@ async function vGen(m){
     <div class="hint" style="line-height:1.9;margin-bottom:10px">
       贺卡一律先用本地成品背景生成（秒级、不依赖 AI），并留 <code>.local</code> 标记。
       AI 通道可用时<b>每 6 小时最多试一次</b>把标记里的卡换回真 AI 图，
-      失败不影响任何发送；想立刻试就点右边按钮。</div>
+      失败不影响任何发送；<b>「立刻尝试换回」会强制跳过 6 小时限流</b>，
+      适合通道刚恢复时手动催一次。</div>
     <div class="row"><button class="gh" onclick="scanBg()">查看配图来源</button>
       <button class="gh" onclick="tryRecover()">立刻尝试换回</button></div>
     <div class="hint" id="bgInfo" style="margin-top:10px">点「查看配图来源」开始。</div>
@@ -1282,8 +1292,8 @@ async function deletePaths(paths){
   return parent;
 }
 
-/* 配图来源：data/img 下 .local 标记 = 这张是本地绘制顶上的，
-   平台恢复后由程序自动换回 AI 图。这里只读、不改文件。 */
+/* 配图来源：data/img 下 .local 标记 = 这张是本地绘制的成品背景
+   （本地优先档下的正常状态），可选地由 AI 回填换掉。这里只读、不改文件。 */
 async function scanBg(){
   const el=document.getElementById('bgInfo');
   if(!el)return;
@@ -1295,17 +1305,18 @@ async function scanBg(){
     const ai=pics.filter(n=>!local.includes(n.replace(/\.(jpg|png)$/i,'')));
     if(!pics.length){el.innerHTML='data/img 里暂时没有配图文件。';return;}
     el.innerHTML=`<b>共 ${pics.length} 张背景</b>　｜　`
-      +`<span style="color:var(--ok)">AI 生图 ${ai.length} 张</span>　｜　`
-      +`<span style="color:var(--warn)">本地顶上 ${local.length} 张（待换）</span>`
+      +`<span style="color:var(--ok)">AI 回填 ${ai.length} 张</span>　｜　`
+      +`<span style="color:var(--warn)">本地绘制 ${local.length} 张</span>`
       +(local.length?`<br><span class="hint">样例：${local.slice(0,5).map(esc).join('、')}`
         +(local.length>5?' …':'')+'</span>':'')
-      +`<div class="hint" style="margin-top:8px">本地顶上的卡是成品、能正常发送；`
-      +`平台恢复后每次运行会自动换回几张，无需手动操作。</div>`;
+      +`<div class="hint" style="margin-top:8px">本地绘制的卡就是成品、能正常发送，
+        不是占位图；AI 回填成功才会换掉，失败完全不影响。</div>`;
   }catch(e){el.innerHTML='统计失败：'+esc(e.message);}
 }
 async function tryRecover(){
-  await dispatch('daily.yml',{mode:'generate',year:'',scene:'both',target:'',clean:'false'});
-  toast('已启动一次尝试：先换回 AI 图，再补一批');
+  await dispatch('daily.yml',{mode:'generate',year:'',scene:'both',target:'',
+    clean:'false',force_recover:'true'});
+  toast('已启动一次强制尝试：先换回 AI 图，再补一批');
   setTimeout(()=>{clearCache();render()},1500);
 }
 
