@@ -412,7 +412,7 @@ async function vHome(){
   if(ms.fail_until&&Date.now()/1000<ms.fail_until)badCh.push('魔搭');
   const years=Object.keys(cd).sort();
   const y=new Date().getFullYear();
-  const goal=st.n*2;
+  const goal=st.mouths*2;
   const progress=years.map(k=>{
     const v=cd[k],n=v.day+v.eve;
     const pct=goal?Math.min(100,Math.round(n/goal*100)):0;
@@ -450,7 +450,8 @@ async function vHome(){
     <div class="hint" style="line-height:2">
       🎨 <b>生图通道</b>：${chName}${badCh.length?`　<span style="color:var(--warn)">${badCh.join('、')} 冷却中（自动跳过）</span>`:''}<br>
       ⏸ <b>自动生成</b>：${autoOn?'已开启':'<span style="color:var(--warn)">暂停（名单未就绪）</span>'}<br>
-      👥 <b>名单</b>：${st.n} 人　｜　过农历 ${st.lunar} 人　｜　自动待定 <b>${st.auto}</b> 人　｜　性别未填 ${st.noGender} 人<br>
+      👥 <b>名单</b>：${st.n} 人　｜　两套都发 ${st.dual} 人　｜　单一口径 ${st.single} 人
+      　｜　共 ${st.mouths} 个生日口径　｜　性别未填 ${st.noGender} 人<br>
       🎂 <b>默认历法</b>：${cfgGet('default_cal')||'公历'}　｜　<b>每批</b> ${cfgGet('max_per_run')||12} 张　｜　<b>并发</b> ${cfgGet('batch_concurrency')||6}</div></div>
 
   <div class="card"><h2>下一步该做什么</h2>
@@ -461,7 +462,8 @@ async function vHome(){
       <button class="gh sm" onclick="go('settings')">去设置</button></div></div>
 
   <div class="card"><h2>各年份贺卡进度</h2>${progress}
-    <div class="hint" style="margin-top:10px">目标 = 人数 × 2（当天 + 提前一天）。
+    <div class="hint" style="margin-top:10px">目标 = 生日口径数 × 2（当天 + 提前一天）：
+      「两套都发」的同学每人算 2 个口径，所以整年是 ${goal} 张。
       每小时半点自动补一批，已生成的自动跳过。</div></div>
 
   <div class="card"><h2>最近运行</h2>${rl}
@@ -481,8 +483,9 @@ async function vRoster(m){
       <b>出生日期一律填公历</b>（含年份，点输入框会弹出日历）。<br>
       <b>过生日</b>选「公历」= 每年都在 4 月 16 日过；
       选「农历」= 每年都在农历三月十四过（对应的公历日期每年不同）。<br>
-      <b>不确定的选「自动」</b>：统一跟随「设置 → 默认历法」开关，随时可一键切换，
-      不用逐行猜。换算列会标出「自动→农历/公历」并显示未来三年发送日期。</div>
+      <b>已确认的选「公历」或「农历」</b>：只在这一天发一组。<br>
+      <b>选「两套都发」</b>：公历和农历各发一组（贺卡上会标注「公历生日」「农历生日」区分），
+      换算列会同时列出两套未来三年发送日期。</div>
 
     <div class="row" style="margin-bottom:12px">
       <div style="flex:1"><label>默认出生年份（新增行自动填，省得一个个选）</label>
@@ -506,8 +509,9 @@ async function vRoster(m){
       <button onclick="saveRoster()">保存名单</button></div>
     <div class="row" style="margin-top:6px">
       <span class="hint" style="align-self:center">把所有「自动」一次性固化成：</span>
-      <button class="gh sm" onclick="bulkCal('公历')">全部公历</button>
-      <button class="gh sm" onclick="bulkCal('农历')">全部农历</button></div>
+      <button class="gh sm" onclick="bulkCal('公历+农历')">全部两套都发</button>
+      <button class="gh sm" onclick="bulkCal('公历')">全部仅公历</button>
+      <button class="gh sm" onclick="bulkCal('农历')">全部仅农历</button></div>
     <div class="hint" id="rst"></div>
     <div class="hint">保存后记得去「生成」里为新同学补生成贺卡。</div></div>`;
   drawRoster();
@@ -517,11 +521,11 @@ async function bulkCal(v){
   if(!n){toast('没有「自动」的行');return}
   await getCfg();
   cfgSet('default_cal',v);
-  await saveCfg('默认历法设为'+v);
+  if(v!=='公历+农历')await saveCfg('默认历法设为'+v);
   if(!confirm(`有 ${n} 行还标着「自动」。\n\n`+
     `选「确定」= 把这 ${n} 行一次性固化成「${v}」，并把默认历法也设为「${v}」。\n`+
     `选「取消」= 只改默认开关，名单仍保留「自动」（以后可随时再切）。`)){
-    toast('默认历法已设为'+v+'，名单保留自动');drawRoster();return;
+    toast('名单保留自动');drawRoster();return;
   }
   rosterRows.forEach(r=>{if(r[2]==='自动')r[2]=v});
   await putFile('data/birthdays.csv',toCSV(rosterRows),'批量固化历法为'+v);
@@ -552,9 +556,10 @@ function parseCSV(t){
 }
 function normCal(v){
   v=(v||'').trim();
-  if(v==='农历'||v==='阴历')return '农历';
-  if(v==='公历'||v==='阳历')return '公历';
-  return '自动';   // 留空 / 自动 / 不确定 → 跟随设置里的默认历法
+  if(v==='公历+农历'||v==='都发'||v==='双'||v==='两套'||v==='both')return '公历+农历';
+  if(v==='农历'||v==='阴历'||v==='农历生日')return '农历';
+  if(v==='公历'||v==='阳历'||v==='公历生日')return '公历';
+  return '自动';   // 兼容旧名单：跟随设置里的默认历法
 }
 function toCSV(rows){
   return '姓名,出生日期,过生日,性别,备注\n'
@@ -575,29 +580,34 @@ function calcRow(r){
   const dt=parseDate(r[1]);
   let cal=r[2];
   if(cal==='自动')cal=(cfgGet('default_cal')||'公历')==='农历'?'农历':'公历';
+  const cals=cal==='公历+农历'?['公历','农历']:[cal];
   const tag=r[2]==='自动'?` <span style="color:var(--warn)">（自动→${cal}）</span>`:'';
   if(!dt){
-    // 只有月日（如 "08-15"）：公历生日够用，农历生日必须补年份
-    if(cal==='农历')
-      return '<span style="color:var(--err)">农历生日需要完整出生日期<br>（含年份，如 2011-04-16）</span>';
+    if(cal!=='公历')
+      return '<span style="color:var(--err)">农历口径需要完整出生日期<br>（含年份，如 2011-04-16）</span>';
     return '<span style="color:var(--dim)">—</span>';
   }
   const [y,mo,d]=dt;
-  if(cal==='公历'){
-    return `<b>公历 ${mo}月${d}日</b>${tag}<br>
-      <span style="color:var(--dim)">每年固定这天</span>`;
-  }
-  const l=solar2lunar(y,mo,d);
-  if(l===-1)return '<span style="color:var(--err)">换算失败</span>';
   const now=new Date().getFullYear();
-  let pre=[];
-  for(const yy of [now,now+1,now+2]){
-    const s=lunarBirthdayInYear(l.month,l.day,l.isLeap,yy);
-    pre.push(s?(String(s.month).padStart(2,'0')+'-'+String(s.day).padStart(2,'0')):'—');
+  const out=[];
+  for(const c of cals){
+    if(c==='公历'){
+      out.push(`<b>公历 ${mo}月${d}日</b>${tag}<br>
+        <span style="color:var(--dim)">每年固定这天</span>`);
+    }else{
+      const l=solar2lunar(y,mo,d);
+      if(l===-1){out.push('<span style="color:var(--err)">农历换算失败</span>');continue}
+      let pre=[];
+      for(const yy of [now,now+1,now+2]){
+        const v=lunarBirthdayInYear(l.month,l.day,l.isLeap,yy);
+        pre.push(v?(String(v.month).padStart(2,'0')+'-'+String(v.day).padStart(2,'0')):'—');
+      }
+      out.push(`<b>农历 ${l.monthCn}${l.dayCn}</b><br>
+        <span style="color:var(--dim)">${now}/${now+1}/${now+2} 年发送：<br>
+        ${pre.join(' · ')}</span>`);
+    }
   }
-  return `<b>农历 ${l.monthCn}${l.dayCn}</b>${tag}<br>
-    <span style="color:var(--dim)">${now}/${now+1}/${now+2} 年发送：<br>
-    ${pre.join(' · ')}</span>`;
+  return out.join('<div style="height:7px"></div>');
 }
 
 function drawRoster(){
@@ -607,9 +617,10 @@ function drawRoster(){
     <td><input type="date" value="${r[1]&&parseDate(r[1])?fmt(parseDate(r[1])):''}"
          data-i="${i}" data-f="1"></td>
     <td><select data-i="${i}" data-f="2">
-      <option value="自动"${r[2]==='自动'?' selected':''}>自动（跟随设置）</option>
-      <option value="公历"${r[2]==='公历'?' selected':''}>公历</option>
-      <option value="农历"${r[2]==='农历'?' selected':''}>农历</option></select></td>
+      <option value="公历+农历"${r[2]==='公历+农历'?' selected':''}>两套都发</option>
+      <option value="公历"${r[2]==='公历'?' selected':''}>仅公历</option>
+      <option value="农历"${r[2]==='农历'?' selected':''}>仅农历</option>
+      <option value="自动"${r[2]==='自动'?' selected':''}>自动（跟随设置）</option></select></td>
     <td><select data-i="${i}" data-f="3">
       <option value=""${r[3]!=='男'&&r[3]!=='女'?' selected':''}>未填</option>
       <option value="男"${r[3]==='男'?' selected':''}>男</option>
@@ -639,7 +650,7 @@ function fmt(p){return p[0]+'-'+String(p[1]).padStart(2,'0')+'-'+String(p[2]).pa
 function esc(s){return String(s).replace(/"/g,'&quot;')}
 function addRow(){
   const dy=document.getElementById('defYear')?.value;
-  rosterRows.push(['', dy?dy+'-01-01':'', '自动', '', '']);
+  rosterRows.push(['', dy?dy+'-01-01':'', '公历+农历', '', '']);
   drawRoster();
 }
 function delRow(i){rosterRows.splice(i,1);drawRoster()}
@@ -647,29 +658,33 @@ function delRow(i){rosterRows.splice(i,1);drawRoster()}
 function updStat(){
   const el=document.getElementById('rst');
   if(!el)return;
-  let noDate=0,lunar=0,noGender=0,bad=0,noYear=0,auto=0;
+  let noDate=0,lunar=0,solar=0,dual=0,auto=0,noGender=0,bad=0,noYear=0;
   rosterRows.forEach(r=>{
     if(!parseDate(r[1])){
       noDate++;
-      if(r[2]==='农历')noYear++;
+      if(r[2]==='农历'||r[2]==='公历+农历')noYear++;
     }
     if(r[2]==='农历')lunar++;
-    if(r[2]==='自动')auto++;
+    else if(r[2]==='公历')solar++;
+    else if(r[2]==='公历+农历')dual++;
+    else auto++;
     if(r[3]!=='男'&&r[3]!=='女')noGender++;
-    if(parseDate(r[1])&&r[2]==='农历'){
+    if(parseDate(r[1])&&(r[2]==='农历'||r[2]==='公历+农历')){
       const p=parseDate(r[1]);
       if(solar2lunar(p[0],p[1],p[2])===-1)bad++;
     }
   });
+  const mouths=dual*2+lunar+solar+auto;
   const parts=[];
   if(noDate)parts.push(`<span style="color:var(--warn)">${noDate} 人没填出生日期</span>`);
-  if(lunar)parts.push(`过农历 ${lunar} 人`);
+  parts.push(`<b>两套都发 ${dual} 人</b>　仅公历 ${solar} 人　仅农历 ${lunar} 人`);
   if(auto)parts.push(`<span style="color:var(--warn)">自动待定 ${auto} 人（跟随设置：${cfgGet('default_cal')||'公历'}）</span>`);
   if(noGender)parts.push(`性别未填 ${noGender} 人（留空则不用他/她）`);
   if(bad)parts.push(`<span style="color:var(--err)">${bad} 人换算失败</span>`);
-  if(noYear)parts.push(`<span style="color:var(--err)">${noYear} 人过农历但出生日期缺年份，必须补全</span>`);
+  if(noYear)parts.push(`<span style="color:var(--err)">${noYear} 人含农历口径但出生日期缺年份，必须补全</span>`);
   el.innerHTML=parts.length?parts.join(' ｜ '):
     `<span style="color:var(--ok)">✓ ${rosterRows.length} 人信息完整</span>`;
+  el.innerHTML+=`<br><span class="hint">共 ${mouths} 个生日口径 × 2 场景 = 每年 ${mouths*2} 张贺卡</span>`;
 }
 
 async function saveRoster(){
@@ -681,12 +696,20 @@ async function saveRoster(){
 }
 
 /* ---------- 贺卡 ---------- */
+/* key = 年份_姓名_口径_场景；兼容无口径段的旧三段格式 */
+function parseKey(k){
+  const p=String(k).split('_');
+  if(p.length>=4)return{y:p[0],n:p[1],cal:p[2],sc:p[3]};
+  return{y:p[0],n:p[1],cal:'',sc:p[2]||''};
+}
 let allCards=[];
 async function vCards(m){
   const files=await listDir('cards');
   allCards=files.filter(f=>/\.jpg$/.test(f.name)).map(f=>{
-    const p=f.name.replace(/\.jpg$/,'').split('_');
-    return{year:p[0],name:p[1],scene:p[2],file:f.name}}).filter(c=>c.year&&c.name);
+    const key=f.name.replace(/\.jpg$/,'');
+    const q=parseKey(key);
+    return{year:q.y,name:q.n,cal:q.cal,scene:q.sc,key,file:f.name}
+  }).filter(c=>c.year&&c.name);
   const years=[...new Set(allCards.map(c=>c.year))].sort();
   const cur=localStorage.getItem('bday_year')||years[years.length-1]||'';
   m.innerHTML=`<div class="card"><h2>贺卡库</h2>
@@ -707,9 +730,10 @@ async function vCards(m){
     const kw=document.getElementById('fName').value.trim();
     const list=allCards.filter(c=>(!y||c.year===y)&&(!sc||c.scene===sc)&&(!kw||c.name.includes(kw)));
     const g=document.getElementById('grid');
-    g.innerHTML=list.map(c=>`<div class="thumb" onclick="openCard('${c.year}_${c.name}_${c.scene}')">
+    g.innerHTML=list.map(c=>`<div class="thumb" onclick="openCard('${c.key}')">
       <div class="ph" data-src="cards/${c.file}">载入…</div>
-      <div class="lb"><span>${c.name}</span><span>${c.scene==='day'?'🎂':'🌙'}</span></div></div>`).join('')
+      <div class="lb"><span>${c.name}${c.cal?` <small style="color:var(--dim)">${c.cal}</small>`:''}</span>
+        <span>${c.scene==='day'?'🎂':'🌙'}</span></div></div>`).join('')
       ||'<div class="hint">没有符合条件的贺卡</div>';
     const nd=list.filter(c=>c.scene==='day').length;
     const ne=list.filter(c=>c.scene==='eve').length;
@@ -750,10 +774,11 @@ async function openCard(key){
     img='data:image/jpeg;base64,'+d.content}catch(e){}
   try{copy=(await getFile('data/copy/'+key+'.md')).text}catch(e){}
   const body=copy.split('\n---')[0].split('\n').filter(l=>!l.startsWith('#')).join('\n').trim();
-  const [y,n,sc]=key.split('_');
+  const {y,n,cal,sc}=parseKey(key);
   box.innerHTML=`<button class="close" onclick="closeCard()">×</button>
-    <h2 style="margin:0 0 4px">${n} · ${y}</h2>
-    <div class="hint" style="margin-bottom:10px">${sc==='day'?'当天 06:00 生日祝福':'提前一天 21:00 明日预告'}</div>
+    <h2 style="margin:0 0 4px">${n} · ${y}${cal?` · ${cal}生日`:''}</h2>
+    <div class="hint" style="margin-bottom:10px">${sc==='day'?'当天 06:00 生日祝福':'提前一天 21:00 明日预告'}
+      ${cal?`　｜　按${cal}口径`:''}</div>
     ${img?`<img src="${img}">`:'<div class="hint">贺卡还没生成</div>'}
     <label>文案（改完点保存，贺卡会自动重新合成，配图不变）</label>
     <textarea id="cp">${esc(body)}</textarea>
@@ -768,7 +793,7 @@ function closeCard(){document.getElementById('modal').style.display='none'}
 async function saveCopy(key){
   const t=document.getElementById('cp').value.trim();
   if(!t){toast('文案不能为空');return}
-  const [y,n,sc]=key.split('_');
+  const {y,n,sc}=parseKey(key);
   const txt=`# ${n} · ${sc==='day'?'生日祝福':'明日预告'} · ${y}\n\n${t}\n\n---\n\n> 分隔线以上就是要发出去的文案。\n`;
   await putFile('data/copy/'+key+'.md',txt,'修改 '+key+' 的文案');
   toast('文案已保存，正在重新合成…');
@@ -857,7 +882,8 @@ async function vSettings(m){
       <div style="flex:1"><label>通道失败冷却（分钟）</label>
         <input type="number" id="s_cool" value="${parseInt(g('channel_cooldown_min'))||30}" min="0"></div></div>
     <div class="hint">魔搭异步一张约 45~65 秒，并发 6 个后<b>一批 12 张约 2~3 分钟</b>；
-      整年 104 张约 9 批。每小时半点自动跑一批，一天内可补齐整年，不用一直点。</div></div>
+      整年约 188 张需 16 批（两套都发的同学各出一组）。
+      每小时半点自动跑一批，一天内可补齐整年，不用一直点。</div></div>
 
   <div class="card"><h2>④ 发送时间（北京时间）</h2>
     <div class="row">
@@ -970,14 +996,15 @@ async function vGen(m){
       <div style="flex:1"><label>派几批</label><select id="gBatches">
         <option value="1">1 批（约 12 张）</option>
         <option value="3">3 批（约 36 张）</option>
-        <option value="9" selected>9 批（整年 104 张）</option>
-        <option value="18">18 批（两年）</option></select></div></div>
+        <option value="16" selected>16 批（整年约 188 张）</option>
+        <option value="32">32 批（两年）</option></select></div></div>
     <div class="row" style="margin-top:6px">
       <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt)">
         <input type="checkbox" id="gClean" style="width:18px;height:18px">
         先清空该年份产物再生成</label></div>
     <div class="hint" style="margin-bottom:10px;line-height:1.9">
       每批 12 张、配图并发 6 个任务，<b>约 2~3 分钟一批</b>；任务在队列里依次执行。
+      现在两套都发的同学会各出一组，整年目标约 188 张。
       已生成的自动跳过，所以派几批就是断点续跑。<br>
       <b>什么时候勾清空</b>：改了文案规则、换了默认历法或背景方案。
       不勾就只补缺的。<br>
@@ -1006,7 +1033,7 @@ async function vGen(m){
       <button class="gh sm" onclick="runRaw('dry')">演练一次</button>
       <button class="gh sm" onclick="runRaw('send')">立即发送</button></div>
     <div class="hint" style="line-height:1.9">清理直接删、秒级生效，只删
-      <code>年份_姓名_场景</code> 格式的产物，<b>名单不受影响</b>。
+      <code>年份_姓名_口径_场景</code> 格式的产物，<b>名单不受影响</b>。
       「重新合成全部」按现有文案重拼贺卡，不调 AI。</div></div>
 
   <div class="card"><h2>运行记录</h2><div id="runlist">载入中…</div>
@@ -1125,7 +1152,7 @@ async function runClean(){
       const fs=await listDir(d);
       for(const f of fs){
         if(f.type!=='file')continue;
-        // 只匹配「年份_姓名_场景」格式，README.md 等不会被误删
+        // 只匹配「年份_姓名_口径_场景」格式，README.md 等不会被误删
         const hit=(y==='all') ? /^\d{4}_/.test(f.name) : f.name.startsWith(y+'_');
         if(!hit)continue;
         paths.push(d+'/'+f.name);
@@ -1152,8 +1179,9 @@ async function runRaw(mode){
 function vHelp(){
   return `<div class="card"><h2>全流程（按顺序，一次就够）</h2>
     <div style="line-height:2.1">
-    <b>1 · 名单</b>　填出生日期（含年份），「过生日」确定的选公历/农历，
-      不确定的选「自动」，统一由「设置 → 默认历法」开关控制；也可一键固化。<br>
+    <b>1 · 名单</b>　填出生日期（含年份）。已确认的选「仅公历」或「仅农历」，
+      只在这一天发一组；<b>未确认的选「两套都发」</b>，公历和农历各发一组，
+      贺卡上会标注区分。<br>
     <b>2 · 保持暂停</b>　名单没改完时，「设置 ⓪ 自动生成贺卡」<b>保持关闭</b>：
       定时补批、12/20 年度派发、AI 图回填全部跳过，不会偷偷产贺卡。<br>
     <b>3 · 生图通道</b>　想用真 AI 图：去
@@ -1162,14 +1190,14 @@ function vHelp(){
       免费、每天 2000 次。不配也能用，只是背景走本地绘制。<br>
     <b>4 · 名单改完</b>　核对「过生日」列与出生日期，再打开「自动生成」开关。<br>
     <b>5 · 试一张 / 批量</b>　先「生成 → 单张测试」跑一张；
-      再「批量生成」派 9 批＝整年，或交给每小时半点的定时任务补齐。<br>
+      再「批量生成」派 16 批＝整年（约 188 张），或交给每小时半点的定时任务补齐。<br>
     <b>6 · 日常</b>　定时任务每天 21:00 发预告、06:00 发祝福；
       12 月 20 日自动派发下一年的生成任务（名单未就绪时会跳过）。</div></div>
 
   <div class="card"><h2>几个开关在哪</h2>
     <div class="hint" style="line-height:2">
       名单没改完就别自动生成 / 改完打开 → 设置 ⓪<br>
-      「过生日=自动」按哪种历法 → 设置 ①<br>
+      旧名单里残留的「自动」按哪种历法 → 设置 ①<br>
       AI 配图走哪条路 / 恢复后自动换回 → 设置 ②<br>
       每批几张、并发几个、冷却多久 → 设置 ③<br>
       发送时刻 → 设置 ④（改完还要同步改 <code>daily.yml</code> 的 cron，UTC 时间）<br>
