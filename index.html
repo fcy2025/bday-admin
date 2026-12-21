@@ -5,40 +5,65 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>班级生日祝福 · 管理后台</title>
 <style>
-:root{--bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2a2f3a;
---txt:#e6e8ec;--dim:#9aa3b2;--acc:#4f8cff;--ok:#3ecf8e;--warn:#ffb454;--err:#ff6b6b}
-*{box-sizing:border-box}
+:root{--bg:#0d1014;--panel:#161a21;--panel2:#1d222b;--line:#2a303b;
+--txt:#eef1f6;--dim:#8e98a9;--acc:#6f9bff;--ok:#43d69a;--warn:#ffb454;--err:#ff6b6b;
+--r:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--txt);
 font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 a{color:var(--acc)}
-header{position:sticky;top:0;z-index:20;background:var(--panel);
-border-bottom:1px solid var(--line);padding:10px 14px;
-display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-header h1{font-size:16px;margin:0;font-weight:600}
+header{position:sticky;top:0;z-index:20;background:rgba(13,16,20,.92);
+backdrop-filter:blur(12px);border-bottom:1px solid var(--line);
+padding:12px 16px;display:flex;align-items:center;gap:10px}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
 header .sp{flex:1}
-.tag{font-size:12px;color:var(--dim);background:var(--panel2);
-border:1px solid var(--line);border-radius:999px;padding:3px 10px}
-main{padding:14px;max-width:1100px;margin:0 auto}
-nav{display:flex;gap:6px;overflow-x:auto;padding:0 14px 0;background:var(--panel)}
-nav button{background:none;border:none;color:var(--dim);padding:10px 14px;
-font-size:14px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
-nav button.on{color:var(--txt);border-bottom-color:var(--acc)}
+.tag{font-size:11px;color:var(--dim);background:var(--panel2);
+border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+main{padding:16px 16px 96px;max-width:820px;margin:0 auto}
+/* Material 3 Navigation bar：3–5 个顶层目的地，底部固定，图标+短标签 */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;
+grid-template-columns:repeat(5,1fr);background:rgba(22,26,33,.96);
+backdrop-filter:blur(14px);border-top:1px solid var(--line);
+padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{background:none;border:none;color:var(--dim);padding:6px 2px;
+font-size:11px;cursor:pointer;display:flex;flex-direction:column;
+align-items:center;gap:3px;border-radius:12px;transition:.18s}
+nav button .ic{font-size:20px;line-height:1.2;filter:grayscale(1);opacity:.65;transition:.18s}
+nav button.on{color:var(--acc)}
+nav button.on .ic{filter:none;opacity:1;transform:translateY(-1px)}
+nav button.on::before{content:"";position:absolute;top:2px;width:26px;height:3px;
+border-radius:3px;background:var(--acc);opacity:.9}
 .card{background:var(--panel);border:1px solid var(--line);
-border-radius:12px;padding:14px;margin-bottom:14px}
-.card h2{margin:0 0 10px;font-size:15px;font-weight:600}
+border-radius:var(--r);padding:16px;margin-bottom:12px}
+.card h2{margin:0 0 12px;font-size:14px;font-weight:600;color:var(--dim);
+letter-spacing:.6px;text-transform:none}
+.hero{background:linear-gradient(145deg,#1b2331,#161a21 60%);
+border:1px solid #2b3547;border-radius:var(--r);padding:18px;margin-bottom:12px}
+.hero .big{font-size:20px;font-weight:650;line-height:1.45;margin:6px 0 4px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;
+margin-right:7px;vertical-align:1px}
+.dot.on{background:var(--ok);box-shadow:0 0 10px rgba(67,214,154,.6)}
+.dot.off{background:var(--warn);box-shadow:0 0 10px rgba(255,180,84,.5)}
+.kpi{display:flex;gap:8px;margin-top:12px}
+.kpi div{flex:1;background:rgba(255,255,255,.035);border:1px solid var(--line);
+border-radius:10px;padding:9px 10px}
+.kpi b{display:block;font-size:19px;font-weight:650;line-height:1.3}
+.kpi span{font-size:11px;color:var(--dim)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
-label{font-size:13px;color:var(--dim);display:block;margin-bottom:4px}
+label{font-size:12px;color:var(--dim);display:block;margin-bottom:5px}
 input,select,textarea,button{font-family:inherit;font-size:14px}
 input[type=text],input[type=password],input[type=number],select,textarea{
 background:var(--panel2);border:1px solid var(--line);color:var(--txt);
-border-radius:8px;padding:9px 11px;width:100%}
+border-radius:9px;padding:10px 12px;width:100%}
 textarea{min-height:90px;resize:vertical;line-height:1.7}
-button{background:var(--acc);border:none;color:#fff;border-radius:8px;
-padding:9px 16px;cursor:pointer;font-weight:500}
+button{background:var(--acc);border:none;color:#fff;border-radius:9px;
+padding:10px 16px;cursor:pointer;font-weight:550;transition:.15s}
+button:active{transform:scale(.98)}
 button:disabled{opacity:.5;cursor:not-allowed}
 button.gh{background:var(--panel2);border:1px solid var(--line);color:var(--txt)}
 button.danger{background:var(--err)}
-button.sm{padding:6px 11px;font-size:13px}
+button.sm{padding:7px 12px;font-size:13px}
+button.wide{width:100%}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .thumb{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
 overflow:hidden;cursor:pointer;position:relative;aspect-ratio:9/16}
@@ -52,20 +77,20 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
 th{color:var(--dim);font-weight:500;font-size:12px}
 td input{padding:6px 8px}
-.mask{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:50;
 display:flex;align-items:center;justify-content:center;padding:14px}
 .mask .box{background:var(--panel);border:1px solid var(--line);
-border-radius:14px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px}
+border-radius:var(--r);max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px}
 .mask .box img{width:100%;border-radius:10px;display:block;margin-bottom:12px}
 .close{float:right;background:none;color:var(--dim);font-size:22px;padding:0 4px}
-.hint{font-size:12px;color:var(--dim);margin-top:6px}
+.hint{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.75}
 .err{color:var(--err);font-size:13px}
 .ok{color:var(--ok);font-size:13px}
-.banner{border-radius:10px;padding:12px 14px;margin-bottom:14px;
-font-size:14px;line-height:1.8;border:1px solid}
-.banner.off{background:#3a2a16;border-color:#8a6320;color:#ffcf8a}
-.banner.on{background:#15301f;border-color:#2c7a4c;color:#9be3b6}
-.switch{display:flex;align-items:center;gap:9px;padding:9px 0;
+.banner{border-radius:11px;padding:12px 14px;margin-bottom:12px;
+font-size:13px;line-height:1.8;border:1px solid}
+.banner.off{background:#332510;border-color:#7a5a20;color:#ffcf8a}
+.banner.on{background:#122a1e;border-color:#266b48;color:#9be3b6}
+.switch{display:flex;align-items:center;gap:9px;padding:11px 0;
 border-bottom:1px solid var(--line)}
 .switch:last-child{border:none}
 .switch .t{flex:1;font-size:14px}
@@ -79,14 +104,28 @@ border-radius:50%;background:#fff;transition:.2s}
 .run{display:flex;justify-content:space-between;padding:8px 0;
 border-bottom:1px solid var(--line);font-size:13px}
 .run:last-child{border:none}
-.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
-.stat div{background:var(--panel2);border:1px solid var(--line);
-border-radius:10px;padding:12px;text-align:center}
-.stat b{display:block;font-size:22px;font-weight:600}
-.stat span{font-size:12px;color:var(--dim)}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+/* 渐进披露：折叠区标题自带摘要（信息气味），内容仍在 DOM 中可搜索 */
+details.fold{background:var(--panel);border:1px solid var(--line);
+border-radius:var(--r);margin-bottom:12px;overflow:hidden}
+details.fold>summary{padding:14px 16px;cursor:pointer;font-size:14px;
+font-weight:550;list-style:none;display:flex;align-items:center;gap:8px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"⌄";margin-left:auto;color:var(--dim);
+transition:transform .2s}
+details.fold[open]>summary::after{transform:rotate(180deg)}
+details.fold>summary span{font-size:11px;color:var(--dim);font-weight:400}
+details.fold .body{padding:0 16px 16px}
+.prog{height:7px;background:var(--panel2);border-radius:5px;
+overflow:hidden;margin:7px 0 3px}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,#4f8cff,#43d69a);
+border-radius:5px;transition:width .4s}
+.skel{background:linear-gradient(90deg,#1b1f27,#252b35,#1b1f27);
+background-size:200% 100%;animation:sh 1.2s linear infinite;border-radius:8px}
+@keyframes sh{to{background-position:-200% 0}}
+#toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);
 background:var(--panel2);border:1px solid var(--line);border-radius:10px;
-padding:11px 18px;z-index:99;font-size:14px;display:none;max-width:90vw}
+padding:11px 18px;z-index:99;font-size:14px;display:none;max-width:90vw;
+box-shadow:0 8px 30px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
@@ -100,12 +139,11 @@ padding:11px 18px;z-index:99;font-size:14px;display:none;max-width:90vw}
 </header>
 
 <nav>
-  <button data-tab="home" class="on">概览</button>
-  <button data-tab="roster">名单</button>
-  <button data-tab="cards">贺卡</button>
-  <button data-tab="settings">设置</button>
-  <button data-tab="gen">生成</button>
-  <button data-tab="help">说明</button>
+  <button data-tab="home" class="on"><span class="ic">◈</span>概览</button>
+  <button data-tab="roster"><span class="ic">☰</span>名单</button>
+  <button data-tab="cards"><span class="ic">▣</span>贺卡</button>
+  <button data-tab="gen"><span class="ic">✦</span>生成</button>
+  <button data-tab="settings"><span class="ic">⚙</span>设置</button>
 </nav>
 
 <main id="main"></main>
@@ -296,24 +334,76 @@ function b64enc(str){const b=new TextEncoder().encode(str);let s='';
 function b64dec(b64){const bin=atob(b64.replace(/\n/g,''));const b=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return new TextDecoder().decode(b);}
 
+/* 短 TTL 缓存：标签来回切换不重复等网络；「刷新」可强制清掉 */
+const CTTL=30000;
+async function cached(key,fn){
+  try{const c=JSON.parse(sessionStorage.getItem(key)||'null');
+    if(c&&Date.now()-c.t<CTTL)return c.v;}catch(e){}
+  const v=await fn();
+  try{sessionStorage.setItem(key,JSON.stringify({t:Date.now(),v}))}catch(e){}
+  return v;
+}
+function clearCache(){
+  try{Object.keys(sessionStorage).filter(k=>k.startsWith('bday_'))
+    .forEach(k=>sessionStorage.removeItem(k))}catch(e){}
+  cfgText='';
+}
+/* 网络不稳（GitHub Pages / API 延迟）：GET 超时 9 秒并自动重试一次，
+   错误给中文提示而不是裸抛英文异常。 */
 async function gh(path,opt={}){
-  const r=await fetch(API+path,{...opt,headers:{
-    Authorization:'Bearer '+S.tk,Accept:'application/vnd.github+json',
-    'X-GitHub-Api-Version':'2022-11-28',...(opt.headers||{})}});
-  if(!r.ok){let m=r.status+' ';try{m+=(await r.json()).message}catch(e){m+=await r.text()}
-    throw new Error(m);}
-  return r.status===204?null:r.json();
+  const method=(opt.method||'GET').toUpperCase();
+  const tries=method==='GET'?2:1;
+  let last;
+  for(let i=0;i<tries;i++){
+    const ctrl=new AbortController();
+    const tid=setTimeout(()=>ctrl.abort(),9000);
+    try{
+      const r=await fetch(API+path,{...opt,signal:ctrl.signal,headers:{
+        Authorization:'Bearer '+S.tk,Accept:'application/vnd.github+json',
+        'X-GitHub-Api-Version':'2022-11-28',...(opt.headers||{})}});
+      clearTimeout(tid);
+      if(!r.ok){let m=r.status+' ';try{m+=(await r.json()).message}catch(e){m+=await r.text()}
+        throw new Error(m);}
+      return r.status===204?null:r.json();
+    }catch(e){
+      clearTimeout(tid);last=e;
+      if(i+1<tries)await new Promise(r=>setTimeout(r,450));
+    }
+  }
+  if(last&&(last.name==='AbortError'||/abort/i.test(last.message||'')))
+    throw new Error('连接 GitHub 超时，网络可能不稳，请重试');
+  throw last||new Error('连接失败');
 }
 const P=p=>encodeURIComponent(p).replace(/%2F/g,'/');
+/* stale-while-revalidate：配置与名单先读本机缓存秒开，再后台刷新。
+   Pages 连接不稳定时，页面不会白屏，也不会每次点标签都等 4 个请求。 */
+const SWR={'config.yaml':1,'data/birthdays.csv':1};
+const ck=p=>'bday_swr_'+S.owner+'_'+S.repo+'_'+p;
+function swrGet(path){
+  try{return JSON.parse(sessionStorage.getItem(ck(path))||'null')}catch(e){return null}
+}
+function swrSet(path,text,sha){
+  try{sessionStorage.setItem(ck(path),JSON.stringify({text,sha,t:Date.now()}))}catch(e){}
+}
 async function getFile(path){
-  const d=await gh(`/repos/${S.owner}/${S.repo}/contents/${P(path)}?ref=${S.branch}`);
+  const url=`/repos/${S.owner}/${S.repo}/contents/${P(path)}?ref=${S.branch}`;
+  const c=swrGet(path);
+  if(SWR[path]&&c&&c.text){
+    gh(url).then(d=>{if(!Array.isArray(d))swrSet(path,b64dec(d.content),d.sha)}).catch(()=>{});
+    return {text:c.text,sha:c.sha};
+  }
+  const d=await gh(url);
   if(Array.isArray(d))throw new Error('这是目录不是文件');
-  return {text:b64dec(d.content),sha:d.sha};
+  const text=b64dec(d.content);
+  if(SWR[path])swrSet(path,text,d.sha);
+  return {text,sha:d.sha};
 }
 async function putFile(path,text,msg){
   let sha;try{sha=(await getFile(path)).sha}catch(e){}
-  return gh(`/repos/${S.owner}/${S.repo}/contents/${P(path)}`,{method:'PUT',
+  const r=await gh(`/repos/${S.owner}/${S.repo}/contents/${P(path)}`,{method:'PUT',
     body:JSON.stringify({message:msg,content:b64enc(text),sha,branch:S.branch})});
+  if(SWR[path])try{sessionStorage.removeItem(ck(path))}catch(e){}
+  return r;
 }
 async function delFile(path){
   const {sha}=await getFile(path);
@@ -325,12 +415,15 @@ async function listDir(path){
   catch(e){return []}
 }
 async function dispatch(wf,inputs){
-  return gh(`/repos/${S.owner}/${S.repo}/actions/workflows/${wf}/dispatches`,
+  const r=await gh(`/repos/${S.owner}/${S.repo}/actions/workflows/${wf}/dispatches`,
     {method:'POST',body:JSON.stringify({ref:S.branch,inputs})});
+  return r;
 }
 async function runs(){
-  try{const d=await gh(`/repos/${S.owner}/${S.repo}/actions/runs?per_page=8`);
-    return d.workflow_runs||[]}catch(e){return[]}
+  return cached('bday_runs',async()=>{
+    try{const d=await gh(`/repos/${S.owner}/${S.repo}/actions/runs?per_page=8`);
+      return d.workflow_runs||[]}catch(e){return[]}
+  });
 }
 
 /* ---------- 配置读写 ---------- */
@@ -358,18 +451,25 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 
 async function render(){
   const m=document.getElementById('main');
-  m.innerHTML='<div class="card">载入中…</div>';
+  m.innerHTML=`<div class="card"><div class="skel" style="height:16px;width:36%"></div>
+    <div class="skel" style="height:60px;margin-top:12px"></div>
+    <div class="skel" style="height:16px;width:70%;margin-top:12px"></div></div>`;
   try{
     if(TAB==='home')m.innerHTML=await vHome();
     if(TAB==='roster')await vRoster(m);
     if(TAB==='cards')await vCards(m);
     if(TAB==='settings')await vSettings(m);
     if(TAB==='gen')await vGen(m);
-    if(TAB==='help')m.innerHTML=vHelp();
-  }catch(e){m.innerHTML='<div class="card err">载入失败：'+e.message+'</div>'}
+  }catch(e){
+    m.innerHTML=`<div class="card"><div class="err">连接不稳定：${esc(e.message)}</div>
+      <div class="hint">本机缓存的数据仍可查看；稍等几秒点重试。</div>
+      <div class="row" style="margin-top:12px"><button class="gh sm" onclick="cfgText='';render()">重试</button></div></div>`;
+  }
 }
 
-/* ---------- 首页：状态总览 ---------- */
+/* ---------- 首页：决策台 ----------
+   设计依据：以用户任务为中心（Microsoft 信息架构）、只呈现此刻需要决策的
+   信息（B 端信息降噪）、次要信息按需展开（NNGroup 渐进披露）。 */
 async function health(){
   try{return JSON.parse((await getFile('data/channel_health.json')).text)}
   catch(e){return {}}
@@ -377,97 +477,109 @@ async function health(){
 async function rosterStat(){
   try{
     const rows=parseCSV((await getFile('data/birthdays.csv')).text);
-    let auto=0,noYear=0,noGender=0,lunar=0;
+    let dual=0,single=0,auto=0,noYear=0,noGender=0;
     rows.forEach(r=>{
-      if(r[2]==='自动')auto++;
-      if(r[2]==='农历')lunar++;
-    if(r[2]==='自动')auto++;
+      if(r[2]==='公历+农历')dual++;
+      else if(r[2]==='自动')auto++;
+      else single++;
       if(!parseDate(r[1]))noYear++;
       if(r[3]!=='男'&&r[3]!=='女')noGender++;
     });
-    return {n:rows.length,auto,lunar,noYear,noGender};
-  }catch(e){return {n:0,auto:0,lunar:0,noYear:0,noGender:0}}
+    return {n:rows.length,dual,single,auto,mouths:dual*2+single+auto,noYear,noGender};
+  }catch(e){return {n:0,dual:0,single:0,auto:0,mouths:0,noYear:0,noGender:0}}
 }
 async function cardStat(){
+  return cached('bday_cards',async()=>{
   try{
     const fs=await listDir('cards');
     const d={};
     fs.filter(f=>/\.jpg$/.test(f.name)).forEach(f=>{
-      const p=f.name.replace(/\.jpg$/,'').split('_');
-      if(!/^\d{4}$/.test(p[0]))return;
-      d[p[0]]=d[p[0]]||{day:0,eve:0};
-      if(p[2]==='day')d[p[0]].day++;else if(p[2]==='eve')d[p[0]].eve++;
+      const q=parseKey(f.name.replace(/\.jpg$/,''));
+      if(!/^\d{4}$/.test(q.y))return;
+      d[q.y]=d[q.y]||{day:0,eve:0};
+      if(q.sc==='day')d[q.y].day++;else if(q.sc==='eve')d[q.y].eve++;
     });
     return d;
   }catch(e){return {}}
+  });
 }
 async function vHome(){
   await getCfg();
   const [rs,st,cd,h]=await Promise.all([runs(),rosterStat(),cardStat(),health()]);
-  const ch=cfgGet('image_channel')||'auto';
-  const chName={auto:'自动（魔搭优先）',modelscope:'魔搭',siliconflow:'硅基流动',local:'只用本地'}[ch]||ch;
-  const sf=h.siliconflow||{}, ms=h.modelscope||{};
-  const badCh=[];
-  if(sf.fail_until&&Date.now()/1000<sf.fail_until)badCh.push('硅基');
-  if(ms.fail_until&&Date.now()/1000<ms.fail_until)badCh.push('魔搭');
-  const years=Object.keys(cd).sort();
-  const y=new Date().getFullYear();
-  const goal=st.mouths*2;
-  const progress=years.map(k=>{
-    const v=cd[k],n=v.day+v.eve;
-    const pct=goal?Math.min(100,Math.round(n/goal*100)):0;
-    return `<div style="margin:8px 0"><div class="hint" style="margin-bottom:3px">
-      ${k} 年　当天 ${v.day} ／预告 ${v.eve}　共 ${n}/${goal} 张${v.day!==v.eve?' <span style="color:var(--warn)">⚠ 两场景不齐</span>':''}</div>
-      <div style="height:6px;background:var(--panel2);border-radius:4px;overflow:hidden">
-      <div style="height:100%;width:${pct}%;background:${pct===100?'var(--ok)':'var(--acc)'}"></div></div></div>`;
-  }).join('')||'<div class="hint">还没有贺卡，去「生成」页开始。</div>';
-
   const autoOn=(cfgGet('auto_generate')||'false')==='true';
-  let todo='';
-  if(st.noYear)todo=`名单里还有 <b>${st.noYear} 人</b>没填完整出生日期，先去「名单」页补齐。`;
-  else if(!autoOn)todo='<b>先改完名单，别急着生成。</b>现在自动生成已暂停，定时任务不会产任何贺卡。<br>'
-    +'去「名单」页核对（尤其「过生日」列不确定的行），改完再用「设置」打开自动生成，'
-    +'或先去「生成」页跑一张单张测试看看效果。';
-  else if(st.auto)todo=`名单里 <b>${st.auto} 人</b>的「过生日」还是「自动」，可在「设置」里用开关统一指定，或去「名单」页一键固化。`;
-  else if(!Object.keys(cd).length)todo='名单齐了，去「生成」页先跑一张测试，再批量生成。';
-  else if(years.some(k=>cd[k].day!==cd[k].eve))todo='有年份的两个场景数量不齐，定时任务会自动补齐，也可在「生成」页手动派几批。';
-  else todo='一切正常，定时任务会自动维护，不用管。';
+  const lead=cfgGet('lead')||'18h';
+  const ch=cfgGet('image_channel')||'auto';
+  const chName={auto:'自动',modelscope:'魔搭',siliconflow:'硅基',local:'本地'}[ch]||ch;
+  const cooling=['siliconflow','modelscope'].filter(k=>{
+    const v=h[k]||{};return v.fail_until&&Date.now()/1000<v.fail_until});
+  const goal=st.mouths*2;
+  const y=String(new Date().getFullYear()), y2=String(+y+1);
+  const cur=cd[y]||{day:0,eve:0};
+  const nCur=cur.day+cur.eve;
+  const pct=goal?Math.min(100,Math.round(nCur/goal*100)):0;
 
-  const rl=rs.slice(0,5).map(r=>{
+  // 结论优先：一句话说清「现在好不好、要不要动手」
+  let status,detail,action='',actLabel='',actTab='';
+  if(st.noYear){
+    status='名单还差 '+st.noYear+' 人';detail='出生日期没填全，定时任务不会为这些同学生成贺卡。';
+    actLabel='去补名单';actTab='roster';
+  }else if(!autoOn){
+    status='自动生成已暂停';detail='定时任务只发送到点的贺卡，不产新卡。名单改完再打开开关。';
+    actLabel='去设置';actTab='settings';
+  }else if(st.auto){
+    status='还有 '+st.auto+' 人没定口径';detail='「过生日」列仍是「自动」，跟随默认历法。';
+    actLabel='去名单';actTab='roster';
+  }else if(cooling.length){
+    status='AI 通道冷却中';detail='已自动跳过挂起的通道，本地成品背景顶上，到点照常有图。';
+    actLabel='看配图来源';actTab='gen';
+  }else if(nCur<goal){
+    status='正在自动补齐';detail=`${y} 年已备 ${nCur}/${goal} 张，每 30 分钟补一批，无需操作。`;
+    actLabel='看运行记录';actTab='home';
+  }else{
+    status='一切正常';detail='定时任务每 30 分钟自动检查发送与补卡，不用管。';
+    actLabel='看贺卡';actTab='cards';
+  }
+  if(actTab&&actTab!=='home')action=`<button class="wide" onclick="go('${actTab}')">${actLabel} →</button>`;
+
+  const rl=rs.slice(0,3).map(r=>{
     const c=r.status==='completed'?(r.conclusion==='success'?'var(--ok)':'var(--err)'):'var(--warn)';
     return `<div class="run"><span>${r.name}</span>
       <span style="color:${c}">${r.status==='completed'?r.conclusion:r.status} ·
       ${new Date(r.created_at).toLocaleString('zh-CN')}</span></div>`}).join('')
       ||'<div class="hint">还没有运行记录</div>';
-  const banner=autoOn
-    ? `<div class="banner on">✅ <b>自动生成已开启</b>　名单核对完成后才会到这一步，
-        定时补批 / 年度派发正常进行。</div>`
-    : `<div class="banner off">⏸ <b>名单未就绪，自动生成已暂停</b><br>
-        定时补批、12/20 年度派发、AI 图回填全部跳过，不会再产出一堆半截贺卡。
-        手动「单张测试」「批量生成」仍可用。<br>
-        改完名单后去「设置 → ⓪ 名单就绪 / 自动生成」打开开关。</div>`;
-  return `${banner}<div class="card"><h2>现在的状态</h2>
-    <div class="hint" style="line-height:2">
-      🎨 <b>生图通道</b>：${chName}${badCh.length?`　<span style="color:var(--warn)">${badCh.join('、')} 冷却中（自动跳过）</span>`:''}<br>
-      ⏸ <b>自动生成</b>：${autoOn?'已开启':'<span style="color:var(--warn)">暂停（名单未就绪）</span>'}<br>
-      👥 <b>名单</b>：${st.n} 人　｜　两套都发 ${st.dual} 人　｜　单一口径 ${st.single} 人
-      　｜　共 ${st.mouths} 个生日口径　｜　性别未填 ${st.noGender} 人<br>
-      🎂 <b>默认历法</b>：${cfgGet('default_cal')||'公历'}　｜　<b>每批</b> ${cfgGet('max_per_run')||12} 张　｜　<b>并发</b> ${cfgGet('batch_concurrency')||6}</div></div>
 
-  <div class="card"><h2>下一步该做什么</h2>
-    <div style="font-size:15px;line-height:1.8">${todo}</div>
-    <div class="row" style="margin-top:12px">
-      <button class="gh sm" onclick="go('roster')">去名单</button>
-      <button class="gh sm" onclick="go('gen')">去生成</button>
-      <button class="gh sm" onclick="go('settings')">去设置</button></div></div>
+  const prog=[y,y2].map(k=>{
+    const v=cd[k]||{day:0,eve:0},n=v.day+v.eve;
+    const p=goal?Math.min(100,Math.round(n/goal*100)):0;
+    return `<div style="margin:10px 0"><div class="hint" style="margin:0">
+      <b style="color:var(--txt)">${k}</b>　${n}/${goal} 张
+      ${v.day!==v.eve?'<span style="color:var(--warn)"> · 两场景不齐</span>':''}</div>
+      <div class="prog"><i style="width:${p}%"></i></div></div>`;
+  }).join('');
 
-  <div class="card"><h2>各年份贺卡进度</h2>${progress}
-    <div class="hint" style="margin-top:10px">目标 = 生日口径数 × 2（当天 + 提前一天）：
-      「两套都发」的同学每人算 2 个口径，所以整年是 ${goal} 张。
-      每小时半点自动补一批，已生成的自动跳过。</div></div>
+  return `<div class="hero">
+    <div class="hint" style="margin:0"><span class="dot ${autoOn?'on':'off'}"></span>
+      自动生成${autoOn?'开启':'暂停'} · 通道 ${chName}${cooling.length?' · 冷却中':''}</div>
+    <div class="big">${status}</div>
+    <div class="hint" style="margin:0">${detail}</div>
+    <div class="kpi">
+      <div><b>${st.n}</b><span>同学</span></div>
+      <div><b>${st.mouths}</b><span>生日口径</span></div>
+      <div><b>${lead}</b><span>提前生成</span></div>
+      <div><b>30′</b><span>轮询间隔</span></div>
+    </div></div>
+  ${action?`<div class="row" style="margin-bottom:12px">${action}</div>`:''}
 
-  <div class="card"><h2>最近运行</h2>${rl}
-    <div class="row" style="margin-top:10px"><button class="gh sm" onclick="render()">刷新</button></div></div>`;
+  <details class="fold"><summary>贺卡进度 <span>按年份 · 目标 ${goal} 张</span></summary>
+    <div class="body">${prog}
+      <div class="hint">两套都发的同学算 2 个口径；每口径出预告 + 祝福各一张。</div></div></details>
+
+  <details class="fold"><summary>最近运行 <span>最近 3 次 · 点开看详细</span></summary>
+    <div class="body">${rl}
+      <div class="row" style="margin-top:10px"><button class="gh sm" onclick="clearCache();render()">刷新</button></div></div></details>
+
+  <div class="hint" style="text-align:center;margin-top:14px">
+    发送优先于生成 · GitHub 负载延迟会在下一个 30 分钟窗口自动补发</div>`;
 }
 function go(t){TAB=t;document.querySelectorAll('nav button').forEach(b=>
   b.classList.toggle('on',b.dataset.tab===t));render()}
@@ -692,7 +804,7 @@ async function saveRoster(){
   if(bad.length){toast(`有 ${bad.length} 行没填姓名或出生日期`);return}
   await putFile('data/birthdays.csv',toCSV(rosterRows),'更新班级名单');
   toast('名单已保存 ✓');
-  setTimeout(render,800);
+  setTimeout(()=>{clearCache();render()},800);
 }
 
 /* ---------- 贺卡 ---------- */
@@ -818,115 +930,109 @@ async function vSettings(m){
   await getCfg();
   const g=k=>cfgGet(k);
   const autoOn=(g('auto_generate')||'false')==='true';
-  m.innerHTML=`<div class="banner ${autoOn?'on':'off'}">
-    ${autoOn?'✅ <b>自动生成已开启</b>　定时任务会补齐贺卡。':
-      '⏸ <b>名单未就绪，自动生成已暂停</b>　定时补批 / 年度派发 / AI 图回填全部跳过。'}
-    </div>
-
-  <div class="card"><h2>⓪ 名单就绪 / 自动生成</h2>
-    <div class="switch"><div class="t"><div>自动生成贺卡</div>
-      <div class="d">关：名单没改完时用这个。定时半点补批、12/20 年度派发、
-        定时发送顺带的补生成、AI 图回填一律跳过；手动批量与单张测试仍可用。<br>
-        开：名单核对无误后打开，定时任务才自动补齐。</div></div>
+  const lead=g('lead')||'18h';
+  m.innerHTML=`<div class="hero" style="padding:16px">
+    <div class="hint" style="margin:0"><span class="dot ${autoOn?'on':'off'}"></span>
+      自动生成${autoOn?'开启':'暂停'}</div>
+    <div class="big" style="font-size:17px">${autoOn?'定时任务会自动维护贺卡':'名单没改完时保持关闭'}</div>
+    <div class="hint" style="margin:0">${autoOn?
+      '每 30 分钟轮询：先发到点的贺卡，再补该生成的卡。':'只发送到点贺卡，不产新卡；手动操作仍可用。'}</div>
+    <div class="switch" style="margin-top:10px;border:none">
+      <div class="t"><div>自动生成贺卡</div>
+        <div class="d">名单核对无误后打开</div></div>
       <div class="toggle${autoOn?' on':''}" id="s_auto" onclick="tg(this)"></div></div>
-    <div class="hint" style="line-height:1.9;margin-top:8px">
-      改完名单、确认「过生日」列和出生日期都没问题了，再打开这个开关。
-      打开前可以先去「生成 → 单张测试」跑一张看效果。</div></div>
+  </div>
 
-  <div class="card"><h2>① 名单口径</h2>
-    <div class="row"><div style="flex:1"><label>「过生日」填「自动」的同学，统一按哪种历法算</label>
+  <div class="card"><h2>节奏</h2>
+    <div class="row">
+      <div style="flex:1"><label>提前多久生成（h / d）</label>
+        <input type="text" id="s_lead" value="${esc(lead)}"></div>
+      <div style="flex:1"><label>预告时刻（北京时间）</label>
+        <input type="number" id="s_eve" value="${parseInt(g('eve_hour'))||21}" min="0" max="23"></div>
+      <div style="flex:1"><label>祝福时刻（北京时间）</label>
+        <input type="number" id="s_day" value="${parseInt(g('day_hour'))||6}" min="0" max="23"></div>
+      <div style="flex:1"><label>可补发窗口（小时）</label>
+        <input type="number" id="s_grace" value="${parseInt(g('grace_hours'))||24}"></div></div>
+    <div class="hint">提前 ${esc(lead)} 生成第二天的预告/祝福；GitHub 负载延迟时，
+      下一个 30 分钟窗口自动补发，窗口内一直有效。改这两个时刻即刻生效，
+      不用动 cron（cron 只决定多久检查一次）。</div></div>
+
+  <div class="card"><div class="row" style="margin:0">
+    <button onclick="saveSettings()">保存设置</button></div>
+    <div class="hint">保存后下一次轮询生效。</div></div>
+
+  <details class="fold"><summary>名单口径 <span>默认历法 · 一键固化</span></summary>
+    <div class="body"><div class="row"><div style="flex:1">
+      <label>旧名单里「自动」的行按哪种历法算</label>
       <select id="s_defcal">
         <option value="公历"${(g('default_cal')||'公历')==='公历'?' selected':''}>公历（每年固定月日）</option>
         <option value="农历"${g('default_cal')==='农历'?' selected':''}>农历（每年公历日期不同）</option>
       </select></div></div>
-    <div class="hint" style="line-height:1.9">只影响名单里标「自动」的行，不改动已明确填了公历/农历的同学。
-      改完不用重生成名单；想让贺卡按新口径重算，去「生成」页清理该年份再生成。<br>
-      名单页还有「全部公历 / 全部农历」一键固化按钮。</div></div>
+    <div class="hint">只影响标「自动」的行；名单页可一键把全部「自动」固化成
+      两套都发 / 仅公历 / 仅农历。</div></div></details>
 
-  <div class="card"><h2>② 生图通道</h2>
+  <details class="fold"><summary>高级设置
+    <span>生图通道 · 生成速度 · 外观 · 接口诊断</span></summary><div class="body">
+
+    <h2>生图通道</h2>
     <div class="row"><div style="flex:1"><label>AI 配图走哪条路</label>
       <select id="s_channel">
-        <option value="auto"${(g('image_channel')||'auto')==='auto'?' selected':''}>自动（魔搭优先，失败转硅基，再不行用本地背景）〔推荐〕</option>
-        <option value="modelscope"${g('image_channel')==='modelscope'?' selected':''}>只用魔搭（需配 MODELSCOPE_KEY）</option>
-        <option value="siliconflow"${g('image_channel')==='siliconflow'?' selected':''}>只用硅基流动 Kolors（当前端点挂起）</option>
+        <option value="auto"${(g('image_channel')||'auto')==='auto'?' selected':''}>自动（魔搭优先，失败转硅基）〔推荐〕</option>
+        <option value="modelscope"${g('image_channel')==='modelscope'?' selected':''}>只用魔搭</option>
+        <option value="siliconflow"${g('image_channel')==='siliconflow'?' selected':''}>只用硅基 Kolors</option>
         <option value="local"${g('image_channel')==='local'?' selected':''}>只用本地绘制</option>
       </select></div></div>
     <div class="row"><div style="flex:1"><label>背景方案</label>
       <select id="s_bgmode">
-        <option value="auto"${g('background_mode')!=='local'&&g('background_mode')!=='ai'?' selected':''}>自动（AI 优先，挂起用本地成品背景）</option>
+        <option value="auto"${g('background_mode')!=='local'&&g('background_mode')!=='ai'?' selected':''}>自动（AI 优先，挂起用本地背景）</option>
         <option value="local"${g('background_mode')==='local'?' selected':''}>只用本地绘制</option>
-        <option value="ai"${g('background_mode')==='ai'?' selected':''}>只用 AI（失败则跳过）</option>
+        <option value="ai"${g('background_mode')==='ai'?' selected':''}>只用 AI（失败跳过）</option>
       </select></div>
-      <div style="flex:1"><label>AI 通道恢复后</label>
+      <div style="flex:1"><label>通道恢复后</label>
       <select id="s_recover">
-        <option value="true"${g('ai_recover')!=='false'?' selected':''}>自动换回 AI 图〔推荐〕</option>
+        <option value="true"${g('ai_recover')!=='false'?' selected':''}>自动换回 AI 图</option>
         <option value="false"${g('ai_recover')==='false'?' selected':''}>一直用本地背景</option>
       </select></div></div>
-    <div class="hint" style="line-height:1.9">
-      <b>魔搭免费通道</b>：每天 2000 次（单模型 500 次），异步接口支持并发，
-      是当前能正常出 AI 图的路。需要去
-      <code>modelscope.cn/my/myaccesstoken</code> 拿访问令牌（账号需绑定阿里云并实名），
-      填到仓库 <b>Settings → Secrets → Actions</b>，名字叫 <code>MODELSCOPE_KEY</code>。<br>
-      硅基 Kolors 端点挂起时会自动冷却跳过，不再每次白等。<br>
-      本地背景是 12 配色 × 6 构图的成品，按姓名分配、52 人两两不同，不是灰白占位图。</div>
+    <div class="hint">魔搭免费通道需在仓库 Secrets 配 <code>MODELSCOPE_KEY</code>
+      （modelscope.cn/my/myaccesstoken，账号需绑阿里云并实名）。</div>
     <div class="row" style="margin-top:8px">
       <button class="gh sm" onclick="shuffleBg()">换一批配色/构图</button>
-      <span class="hint" style="align-self:center">当前批次：${g('bg_salt')||'1'}</span></div></div>
+      <span class="hint" style="margin:0">当前批次：${g('bg_salt')||'1'}</span></div>
 
-  <div class="card"><h2>③ 生成速度</h2>
+    <h2 style="margin-top:18px">生成速度</h2>
     <div class="row">
-      <div style="flex:1"><label>每批最多几张</label>
+      <div style="flex:1"><label>每批几张</label>
         <input type="number" id="s_per" value="${parseInt(g('max_per_run'))||12}" min="1" max="200"></div>
-      <div style="flex:1"><label>并发提交几个生图任务</label>
+      <div style="flex:1"><label>配图并发</label>
         <input type="number" id="s_conc" value="${parseInt(g('batch_concurrency'))||6}" min="1" max="20"></div>
-      <div style="flex:1"><label>通道失败冷却（分钟）</label>
+      <div style="flex:1"><label>通道冷却（分）</label>
         <input type="number" id="s_cool" value="${parseInt(g('channel_cooldown_min'))||30}" min="0"></div></div>
-    <div class="hint">魔搭异步一张约 45~65 秒，并发 6 个后<b>一批 12 张约 2~3 分钟</b>；
-      整年约 188 张需 16 批（两套都发的同学各出一组）。
-      每小时半点自动跑一批，一天内可补齐整年，不用一直点。</div></div>
+    <div class="hint">魔搭异步一张 45～65 秒，并发 6 个后一批约 2～3 分钟。</div>
 
-  <div class="card"><h2>④ 发送时间（北京时间）</h2>
-    <div class="row">
-      <div style="flex:1"><label>提前一天「明日预告」</label>
-        <input type="number" id="s_eve" value="${parseInt(g('eve_hour'))||21}" min="0" max="23"></div>
-      <div style="flex:1"><label>当天「生日祝福」</label>
-        <input type="number" id="s_day" value="${parseInt(g('day_hour'))||6}" min="0" max="23"></div>
-      <div style="flex:1"><label>超时不再补发（小时）</label>
-        <input type="number" id="s_grace" value="${parseInt(g('grace_hours'))||12}"></div></div>
-    <div class="hint">改这里只改程序内部判断，<b>还必须同步改 GitHub 的定时任务 cron</b>，
-      否则任务不会在那个点启动。</div></div>
-
-  <div class="card"><h2>⑤ 贺卡外观与文案</h2>
+    <h2 style="margin-top:18px">贺卡外观</h2>
     <div class="switch"><div class="t"><div>配图融入泰来地域元素</div>
-      <div class="d">只用泰湖湿地意象（县城东郊，据县政府官网），只影响配图、不进文案。
-        嫩江是东部界河、不穿过县城，故不采用。</div></div>
+      <div class="d">只用泰湖湿地意象，只影响配图、不进文案</div></div>
       <div class="toggle${g('local_flavor')!=='false'?' on':''}" onclick="tg(this)"></div></div>
     <div class="row" style="margin-top:8px"><div style="flex:1"><label>配图风格</label>
       <select id="s_style"><option value="auto"${g('image_style')==='auto'?' selected':''}>自动轮换（每人不同）</option>
       ${[0,1,2,3,4,5,6,7].map(i=>`<option value="${i}"${g('image_style')===String(i)?' selected':''}>固定风格 ${i}</option>`).join('')}</select></div></div>
-    <div class="hint" style="line-height:1.9;margin-top:8px">
-      <b>文案规则（始终开启）</b>：AI 只知道姓名，不许虚构性格/爱好/经历；
-      不提班级学校地名、不写日常生活、不用套话；
-      也禁掉「身体常健、岁岁欢愉」这类半文半白的 AI 腔。
-      生成后自动校验并重写，已有文案也会按新规则复检。</div></div>
 
-  <div class="card"><h2>⑥ 接口诊断（只读）</h2>
+    <h2 style="margin-top:18px">接口诊断（只读）</h2>
     <div class="hint" style="line-height:2">
       文案接口：${g('text_base_url')?`<code>${esc(g('text_base_url'))}</code>`:'<b style="color:var(--err)">未配置</b>'}
-      ｜模型 <code>${esc(g('text_model')||'—')}</code><br>
-      魔搭生图模型：<code>${esc(g('ms_model')||'Qwen/Qwen-Image-2.1')}</code><br>
-      密钥一律放在仓库 <b>Settings → Secrets → Actions</b>：
-      <code>AI_TEXT_KEY</code>、<code>AI_IMAGE_KEY</code>、<code>MODELSCOPE_KEY</code>，
-      不写在这里。</div>
-    <div class="hint">真实通道状态看首页「现在的状态」；余额/限流报错看 Actions 日志。</div></div>
+      ｜<code>${esc(g('text_model')||'—')}</code><br>
+      魔搭生图：<code>${esc(g('ms_model')||'Qwen/Qwen-Image-2.1')}</code><br>
+      密钥在仓库 Settings → Secrets → Actions，不写在这里。</div>
+  </div></details>
 
-  <div class="card"><div class="row"><button onclick="saveSettings()">保存设置</button></div>
-    <div class="hint">保存后下一次运行时生效（约 1 分钟内）。</div></div>`;
+  <details class="fold"><summary>使用说明 <span>全流程 · 常见问题</span></summary>
+    <div class="body">${vHelp()}</div></details>`;
   window._toggles=document.querySelectorAll('.card .toggle[onclick]');
 }
 function tg(el){el.classList.toggle('on')}
 async function saveSettings(){
   await getCfg();
+  cfgSet('lead',document.getElementById('s_lead').value.trim()||'18h');
   cfgSet('default_cal',document.getElementById('s_defcal').value);
   cfgSet('image_channel',document.getElementById('s_channel').value);
   cfgSet('background_mode',document.getElementById('s_bgmode').value);
@@ -993,11 +1099,10 @@ async function vGen(m){
       <div style="flex:1"><label>场景</label><select id="gScene">
         <option value="both">两个都要</option><option value="day">只当天</option>
         <option value="eve">只提前一天</option></select></div>
-      <div style="flex:1"><label>派几批</label><select id="gBatches">
-        <option value="1">1 批（约 12 张）</option>
-        <option value="3">3 批（约 36 张）</option>
-        <option value="16" selected>16 批（整年约 188 张）</option>
-        <option value="32">32 批（两年）</option></select></div></div>
+      <div style="flex:1"><label>生成量</label><select id="gBatches">
+        <option value="1" selected>补一批（约 12 张）</option>
+        <option value="16">补齐整年（约 188 张）</option>
+        <option value="32">两年</option></select></div></div>
     <div class="row" style="margin-top:6px">
       <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt)">
         <input type="checkbox" id="gClean" style="width:18px;height:18px">
@@ -1008,19 +1113,21 @@ async function vGen(m){
       已生成的自动跳过，所以派几批就是断点续跑。<br>
       <b>什么时候勾清空</b>：改了文案规则、换了默认历法或背景方案。
       不勾就只补缺的。<br>
-      <b>不点也行</b>：每小时半点自动补一批，一天内可补齐整年。</div>
+      <b>不点也行</b>：每 30 分钟轮询会自动补齐。</div>
     <div class="row"><button onclick="runGen()">开始生成（手动）</button></div>
     <div class="hint">${autoOn?'':'<b style="color:var(--warn)">名单还没改完，先别点这个。</b> '}已生成的自动跳过，所以名单改完后可安全重跑。</div></div>
 
-  <div class="card"><h2>③ 配图来源 / 换回 AI 图</h2>
+  <details class="fold"><summary>更多操作
+    <span>配图来源 · 清理 · 演练 · 运行记录</span></summary><div class="body">
+  <h2>配图来源 / 换回 AI 图</h2>
     <div class="hint" style="line-height:1.9;margin-bottom:10px">
       AI 通道不通时用本地成品背景顶上，并留 <code>.local</code> 标记。
       通道恢复后<b>每次运行开头自动把标记里的卡换回真 AI 图</b>，不用手动折腾。</div>
     <div class="row"><button class="gh" onclick="scanBg()">查看配图来源</button>
       <button class="gh" onclick="tryRecover()">立刻尝试换回</button></div>
-    <div class="hint" id="bgInfo" style="margin-top:10px">点「查看配图来源」开始。</div></div>
+    <div class="hint" id="bgInfo" style="margin-top:10px">点「查看配图来源」开始。</div>
 
-  <div class="card"><h2>④ 清理与其他</h2>
+  <h2>清理与其他</h2>
     <div class="row">
       <div style="flex:1"><label>清理哪个年份</label>
         <select id="cYear"><option value="all">全部年份</option>
@@ -1034,10 +1141,10 @@ async function vGen(m){
       <button class="gh sm" onclick="runRaw('send')">立即发送</button></div>
     <div class="hint" style="line-height:1.9">清理直接删、秒级生效，只删
       <code>年份_姓名_口径_场景</code> 格式的产物，<b>名单不受影响</b>。
-      「重新合成全部」按现有文案重拼贺卡，不调 AI。</div></div>
+      「重新合成全部」按现有文案重拼贺卡，不调 AI。</div>
 
-  <div class="card"><h2>运行记录</h2><div id="runlist">载入中…</div>
-    <div class="row" style="margin-top:10px"><button class="gh sm" onclick="render()">刷新</button></div></div>`;
+  <h2>运行记录</h2><div id="runlist">载入中…</div>
+    <div class="row" style="margin-top:10px"><button class="gh sm" onclick="clearCache();render()">刷新</button></div></div>`;
   paintRuns(rs);
 }
 async function paintRuns(rs){
@@ -1062,7 +1169,7 @@ async function runTest(){
   await dispatch('daily.yml',{mode:'test',target:key,scene:sc,year:'',
     test_send:real?'true':'false',clean:'false'});
   toast('已启动单张测试：'+key);
-  setTimeout(render,1500);
+  setTimeout(()=>{clearCache();render()},1500);
 }
 
 async function runGen(){
@@ -1079,7 +1186,7 @@ async function runGen(){
     if(b>1)await new Promise(r=>setTimeout(r,300));
   }
   toast(b>1?`已派发 ${b} 批 ${y} 年生成`:(cl==='true'?('已清空并重生成 '+y+' 年'):('已启动 '+y+' 年生成')));
-  setTimeout(render,1500);
+  setTimeout(()=>{clearCache();render()},1500);
 }
 /* 用 Git Trees API 批量删除：一次提交搞定，秒级生效。
    不走 GitHub Actions —— Actions 的 git 回写有个坑：
@@ -1132,7 +1239,7 @@ async function scanBg(){
 async function tryRecover(){
   await dispatch('daily.yml',{mode:'generate',year:'',scene:'both',target:'',clean:'false'});
   toast('已启动一次尝试：先换回 AI 图，再补一批');
-  setTimeout(render,1500);
+  setTimeout(()=>{clearCache();render()},1500);
 }
 
 async function runClean(){
@@ -1172,47 +1279,29 @@ async function runClean(){
 }
 async function runRaw(mode){
   await dispatch('daily.yml',{mode,scene:'both',year:'',target:'',clean:'false'});
-  toast('已启动：'+mode);setTimeout(render,1500);
+  toast('已启动：'+mode);setTimeout(()=>{clearCache();render()},1500);
 }
 
 /* ---------- 说明 ---------- */
 function vHelp(){
-  return `<div class="card"><h2>全流程（按顺序，一次就够）</h2>
-    <div style="line-height:2.1">
-    <b>1 · 名单</b>　填出生日期（含年份）。已确认的选「仅公历」或「仅农历」，
-      只在这一天发一组；<b>未确认的选「两套都发」</b>，公历和农历各发一组，
-      贺卡上会标注区分。<br>
-    <b>2 · 保持暂停</b>　名单没改完时，「设置 ⓪ 自动生成贺卡」<b>保持关闭</b>：
-      定时补批、12/20 年度派发、AI 图回填全部跳过，不会偷偷产贺卡。<br>
-    <b>3 · 生图通道</b>　想用真 AI 图：去
-      <code>modelscope.cn/my/myaccesstoken</code> 取访问令牌（账号需绑定阿里云并实名），
-      存进仓库 <b>Settings → Secrets → Actions</b>，名字 <code>MODELSCOPE_KEY</code>。
-      免费、每天 2000 次。不配也能用，只是背景走本地绘制。<br>
-    <b>4 · 名单改完</b>　核对「过生日」列与出生日期，再打开「自动生成」开关。<br>
-    <b>5 · 试一张 / 批量</b>　先「生成 → 单张测试」跑一张；
-      再「批量生成」派 16 批＝整年（约 188 张），或交给每小时半点的定时任务补齐。<br>
-    <b>6 · 日常</b>　定时任务每天 21:00 发预告、06:00 发祝福；
-      12 月 20 日自动派发下一年的生成任务（名单未就绪时会跳过）。</div></div>
-
-  <div class="card"><h2>几个开关在哪</h2>
-    <div class="hint" style="line-height:2">
-      名单没改完就别自动生成 / 改完打开 → 设置 ⓪<br>
-      旧名单里残留的「自动」按哪种历法 → 设置 ①<br>
-      AI 配图走哪条路 / 恢复后自动换回 → 设置 ②<br>
-      每批几张、并发几个、冷却多久 → 设置 ③<br>
-      发送时刻 → 设置 ④（改完还要同步改 <code>daily.yml</code> 的 cron，UTC 时间）<br>
-      地域元素、配图风格 → 设置 ⑤</div></div>
-
-  <div class="card"><h2>常见问题</h2>
+  return `<h2>全流程（按顺序，一次就够）</h2>
     <div style="line-height:2">
-    <p><b>配图不像 AI 画的？</b>多半是 AI 通道挂起，用本地成品背景顶上（每人不同，非灰白占位）。
-      首页能看到哪条通道在冷却；配好 <code>MODELSCOPE_KEY</code> 后会自动换成真 AI 图。</p>
-    <p><b>一堆只有 eve 没 day？</b>那是名单没改完时自动补批留下的半截产物，
-      已清理；现在每批按人交错产出 eve+day，不会单场景独占。<br>
-      改了名单/历法，贺卡没变？「生成 → 清空产物」选该年份，再生成一次。</p>
-    <p><b>群里收不到？</b>群设置 → 机器人 →「主动在群聊内发言」必须打开。</p>
-    <p><b>任务红色 ✗？</b>去 Actions 点进去看日志；402=余额、401/403=Key、429=限流。</p>
-    <p><b>想改某张的文案？</b>贺卡 → 点开那张 → 改文字 → 保存，贺卡自动重做，配图不变。</p></div></div>`;
+    <b>1 · 名单</b>　填出生日期（含年份）。已确认的选「仅公历」或「仅农历」；
+      未确认的选「两套都发」，贺卡上会标注区分。<br>
+    <b>2 · 通道</b>　想用真 AI 图，去 <code>modelscope.cn/my/myaccesstoken</code>
+      取令牌（需绑阿里云并实名），存进仓库 Secrets，名字 <code>MODELSCOPE_KEY</code>。<br>
+    <b>3 · 打开自动生成</b>　设置页最上方开关。之后定时任务每 30 分钟轮询：
+      先发送、再按提前量补齐贺卡，漏了下一轮自动补。<br>
+    <b>4 · 试一张</b>　「生成 → 单张测试」验证文案与配图。</div>
+
+  <h2 style="margin-top:16px">常见问题</h2>
+  <div style="line-height:2">
+    <b>发送晚了？</b>GitHub 整点负载高会延迟或丢弃定时任务，现在用奇数分钟
+    每 30 分钟轮询，最坏一个窗口内补发；贺卡未就绪时不发纯文字，等下轮带图补。<br>
+    <b>配图不像 AI 画的？</b>AI 通道挂起时用本地成品背景顶上，首页能看到冷却状态，
+    通道恢复后自动换回真 AI 图。<br>
+    <b>改了名单/历法？</b>「生成 → 更多操作 → 清空产物」选该年份，再生成一次。<br>
+    <b>群里收不到？</b>群设置 → 机器人 →「主动在群聊内发言」必须打开。</div>`;
 }
 
 /* ---------- 启动 ---------- */
@@ -1244,7 +1333,7 @@ document.getElementById('btnGuess').onclick=async()=>{
 };
 document.getElementById('btnLogout').onclick=()=>{
   localStorage.removeItem('bday_admin');location.reload()};
-document.getElementById('btnRefresh').onclick=()=>{cfgText='';render()};
+document.getElementById('btnRefresh').onclick=()=>{clearCache();render()};
 
 load();
 if(S.tk&&S.owner){
