@@ -561,7 +561,8 @@ async function vHome(){
 
   return `<div class="hero">
     <div class="hint" style="margin:0"><span class="dot ${autoOn?'on':'off'}"></span>
-      自动生成${autoOn?'开启':'暂停'} · 通道 ${chName}${cooling.length?' · 冷却中':''}</div>
+      自动生成${autoOn?'开启':'暂停'} · 通道 ${chName}${cooling.length?' · 冷却中':''}
+      · 微信转发${cfgGet('wechat_forward')==='false'?'关':((cfgGet('wechat_sendkey')||'').replace(/^["']|["']$/g,'')?'已配':'待配 SendKey')}</div>
     <div class="big">${status}</div>
     <div class="hint" style="margin:0">${detail}</div>
     <div class="kpi">
@@ -1017,6 +1018,41 @@ async function vSettings(m){
       每人不同），<b>不依赖 AI 接口</b>：发送分秒不差、生成秒级、全程免费。
       换批次会重新分配配色，不影响文案与已发送记录。</div></div>
 
+  <div class="card"><h2>微信转发</h2>
+    <div class="row">
+      <div style="flex:1"><label>同步到微信</label>
+        <select id="s_wx">
+          <option value="true"${g('wechat_forward')!=='false'?' selected':''}>开（推荐）</option>
+          <option value="false"${g('wechat_forward')==='false'?' selected':''}>关</option>
+        </select></div>
+      <div style="flex:1"><label>Server酱 SendKey</label>
+        <input type="text" id="s_wxkey" placeholder="SCT 开头"
+          value="${esc((g('wechat_sendkey')||'').replace(/^["']|["']$/g,''))}"></div></div>
+    <div class="row" style="margin-top:10px">
+      <button class="gh sm" onclick="wxTest()">发一条测试到微信</button>
+      <span class="hint" style="margin:0">只走微信，不动 QQ、不写发送状态</span></div>
+    <div class="hint" style="line-height:1.9">QQ 群照常发；同一份文案与贺卡图片
+      <b>同时</b>推到微信服务号，点开就能长按转发，不用再去 QQ 看。
+      免费每天 5 条，这里每天最多 2 条（21:00 预告、06:00 祝福）。<br>
+      SendKey：微信扫码登录 <code>sct.ftqq.com</code> →「SendKey」页面复制，
+      填这里保存即可（也可存进仓库 Secret <code>SERVERCHAN_SENDKEY</code>）。<br>
+      <b>图片公网链接</b>：贺卡在私有仓库，微信打不开。要微信里带图，
+      需把能写公开仓库 <code>bday-admin</code> 的 PAT 存进 Secret
+      <code>ADMIN_PAT</code>（或填下面高级项）；不配则微信只收文字。</div>
+    <details class="fold" style="margin-top:10px"><summary>附加通道
+      <span>ClawBot · 图片同步凭据</span></summary><div class="body">
+      <div class="row"><div style="flex:1"><label>PushPlus Token（微信 ClawBot 渠道，可选）</label>
+        <input type="text" id="s_pptoken" placeholder="留空即可"
+          value="${esc((g('pushplus_token')||'').replace(/^["']|["']$/g,''))}"></div></div>
+      <div class="row" style="margin-top:8px"><div style="flex:1"><label>图片同步 PAT（可选）</label>
+        <input type="text" id="s_adminpat" placeholder="留空则微信只收文字"
+          value="${esc((g('admin_pat')||'').replace(/^["']|["']$/g,''))}"></div></div>
+      <div class="hint"><b>为什么 ClawBot 只能当附加通道</b>：微信官方明确
+        不支持主动推送、只显示 24 小时内回复；PushPlus 基于官方 iLink 协议做了
+        对接，但微信仍要求「绑定后先主动发一条」「每 10 条 / 每 24 小时
+        再主动发一条」才能继续下发。所以主通道用服务号，ClawBot 是锦上添花。</div>
+    </div></details></div>
+
   <div class="card"><div class="row" style="margin:0">
     <button onclick="saveSettings()">保存设置</button></div>
     <div class="hint">保存后下一次轮询生效。</div></div>
@@ -1104,8 +1140,19 @@ async function saveSettings(){
   cfgSet('auto_generate',document.getElementById('s_auto').classList.contains('on')?'true':'false');
   cfgSet('local_flavor',[...document.querySelectorAll('.toggle[onclick]')].find(x=>x.id!=='s_auto').classList.contains('on')?'true':'false');
   cfgSet('image_style',document.getElementById('s_style').value);
+  cfgSet('wechat_forward',document.getElementById('s_wx').value);
+  const q=v=>(v||'').trim()?'"'+v.trim()+'"':'""';
+  cfgSet('wechat_sendkey',q(document.getElementById('s_wxkey').value));
+  cfgSet('pushplus_token',q(document.getElementById('s_pptoken').value));
+  cfgSet('admin_pat',q(document.getElementById('s_adminpat').value));
   await saveCfg('设置');
   cfgText='';
+}
+async function wxTest(){
+  await dispatch('daily.yml',{mode:'wechat_test',scene:'both',year:'',
+    target:'',clean:'false'});
+  toast('已启动微信转发测试，约半分钟后看微信');
+  setTimeout(()=>{clearCache();render()},1500);
 }
 async function shuffleBg(){
   await getCfg();
@@ -1207,7 +1254,7 @@ async function vGen(m){
       「重新合成全部」按现有文案重拼贺卡，不调 AI。</div>
 
   <h2>运行记录</h2><div id="runlist">载入中…</div>
-    <div class="row" style="margin-top:10px"><button class="gh sm" onclick="clearCache();render()">刷新</button></div></div>`;
+    <div class="row" style="margin-top:10px"><button class="gh sm" onclick="clearCache();render()">刷新</button></div></div></details>`;
   paintRuns(rs);
   const tn=document.getElementById('tName');
   if(tn)tn.onchange=paintTestCals;
@@ -1366,9 +1413,12 @@ function vHelp(){
     <div style="line-height:2">
     <b>1 · 名单</b>　填出生日期（含年份）。已确认的选「仅公历」或「仅农历」；
       未确认的选「两套都发」，贺卡上会标注区分。<br>
-    <b>2 · 通道</b>　想用真 AI 图，去 <code>modelscope.cn/my/myaccesstoken</code>
+    <b>2 · 微信转发（可选）</b>　微信扫码登录 <code>sct.ftqq.com</code> 复制 SendKey，
+      填进「设置 → 微信转发」，点「发一条测试到微信」。之后贺卡图片与文字
+      会同步出现在微信里，可直接转发，不用去 QQ 看。<br>
+    <b>3 · 通道（可选）</b>　想用真 AI 图，去 <code>modelscope.cn/my/myaccesstoken</code>
       取令牌（需绑阿里云并实名），存进仓库 Secrets，名字 <code>MODELSCOPE_KEY</code>。<br>
-    <b>3 · 打开自动生成</b>　设置页最上方开关。之后定时任务每 30 分钟轮询：
+    <b>4 · 打开自动生成</b>　设置页最上方开关。之后定时任务每 30 分钟轮询：
       先发送、再按提前量补齐贺卡，漏了下一轮自动补。<br>
     <b>4 · 试一张</b>　「生成 → 单张测试」验证文案与配图。</div>
 
