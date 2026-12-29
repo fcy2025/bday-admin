@@ -492,7 +492,7 @@ async function cardStat(){
   try{
     const fs=await listDir('cards');
     const d={};
-    fs.filter(f=>/\.jpg$/.test(f.name)).forEach(f=>{
+    fs.filter(f=>/\.jpg$/.test(f.name) && !/_wide\.jpg$/.test(f.name)).forEach(f=>{
       const q=parseKey(f.name.replace(/\.jpg$/,''));
       if(!/^\d{4}$/.test(q.y))return;
       d[q.y]=d[q.y]||{day:0,eve:0};
@@ -821,17 +821,22 @@ async function saveRoster(){
 /* ---------- 贺卡 ---------- */
 /* key = 年份_姓名_口径_场景；兼容无口径段的旧三段格式 */
 function parseKey(k){
-  const p=String(k).split('_');
-  if(p.length>=4)return{y:p[0],n:p[1],cal:p[2],sc:p[3]};
-  return{y:p[0],n:p[1],cal:'',sc:p[2]||''};
+  // 横屏卡以 _wide.jpg 结尾（同 key 的 16:9 版本），不单独计入张数
+  const ori=/_wide$/.test(String(k))?'landscape':'portrait';
+  const kk=String(k).replace(/_wide$/,'');
+  const p=kk.split('_');
+  if(p.length>=4)return{y:p[0],n:p[1],cal:p[2],sc:p[3],ori};
+  return{y:p[0],n:p[1],cal:'',sc:p[2]||'',ori};
 }
 let allCards=[];
 async function vCards(m){
   const files=await listDir('cards');
-  allCards=files.filter(f=>/\.jpg$/.test(f.name)).map(f=>{
+  // 横屏作为同 key 的附属画幅，不在库里重复占一格；预览时先竖后横
+  allCards=files.filter(f=>/\.jpg$/.test(f.name) && !/_wide\.jpg$/.test(f.name)).map(f=>{
     const key=f.name.replace(/\.jpg$/,'');
     const q=parseKey(key);
-    return{year:q.y,name:q.n,cal:q.cal,scene:q.sc,key,file:f.name}
+    return{year:q.y,name:q.n,cal:q.cal,scene:q.sc,key,file:f.name,
+      wide:files.some(w=>w.name===key+'_wide.jpg')}
   }).filter(c=>c.year&&c.name);
   const years=[...new Set(allCards.map(c=>c.year))].sort();
   const cur=localStorage.getItem('bday_year')||years[years.length-1]||'';
@@ -856,7 +861,7 @@ async function vCards(m){
     g.innerHTML=list.map(c=>`<div class="thumb" onclick="openCard('${c.key}')">
       <div class="ph" data-src="cards/${c.file}">载入…</div>
       <div class="lb"><span>${c.name}${c.cal?` <small style="color:var(--dim)">${c.cal}</small>`:''}</span>
-        <span>${c.scene==='day'?'🎂':'🌙'}</span></div></div>`).join('')
+        <span>${c.wide?'▭ ':''}${c.scene==='day'?'🎂':'🌙'}</span></div></div>`).join('')
       ||'<div class="hint">没有符合条件的贺卡</div>';
     const nd=list.filter(c=>c.scene==='day').length;
     const ne=list.filter(c=>c.scene==='eve').length;
@@ -892,9 +897,11 @@ async function openCard(key){
   const box=document.getElementById('modalBox');
   document.getElementById('modal').style.display='flex';
   box.innerHTML='<div class="hint">载入中…</div>';
-  let img='',copy='';
+  let img='',wide='',copy='';
   try{const d=await gh(`/repos/${S.owner}/${S.repo}/contents/${P('cards/'+key+'.jpg')}?ref=${S.branch}`);
     img='data:image/jpeg;base64,'+d.content}catch(e){}
+  try{const d=await gh(`/repos/${S.owner}/${S.repo}/contents/${P('cards/'+key+'_wide.jpg')}?ref=${S.branch}`);
+    wide='data:image/jpeg;base64,'+d.content}catch(e){}
   try{copy=(await getFile('data/copy/'+key+'.md')).text}catch(e){}
   const body=copy.split('\n---')[0].split('\n').filter(l=>!l.startsWith('#')).join('\n').trim();
   const {y,n,cal,sc}=parseKey(key);
@@ -902,7 +909,9 @@ async function openCard(key){
     <h2 style="margin:0 0 4px">${n} · ${y}${cal?` · ${cal}生日`:''}</h2>
     <div class="hint" style="margin-bottom:10px">${sc==='day'?'当天 06:00 生日祝福':'提前一天 21:00 明日预告'}
       ${cal?`　｜　按${cal}口径`:''}</div>
-    ${img?`<img src="${img}">`:'<div class="hint">贺卡还没生成</div>'}
+    ${img?`<img src="${img}">`:'<div class="hint">竖屏贺卡还没生成</div>'}
+    ${wide?`<div class="hint" style="margin:4px 0">横屏 16:9（发送顺序：竖屏 → 横屏）</div>
+    <img src="${wide}">`:''}
     <label>文案（改完点保存，贺卡会自动重新合成，配图不变）</label>
     <textarea id="cp">${esc(body)}</textarea>
     <div class="row" style="margin-top:12px">
